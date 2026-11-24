@@ -32,7 +32,7 @@ class AuthService {
   bool get isLoggedIn => _currentUser != null;
 
   /// Web Client ID dari file google-services.json (client -> oauth_client dengan client_type: 3)
-  static const String? serverClientId =
+  static const String serverClientId =
       '419520945853-7h181sj6m6mk9j8a5om939umoleh0843.apps.googleusercontent.com';
 
   bool _isGoogleSignInInitialized = false;
@@ -215,7 +215,7 @@ class AuthService {
     try {
       // Jika serverClientId belum diatur dan Firebase belum dihubungkan,
       // sediakan login demo langsung agar pengujian alur UI tidak terblokir
-      if (serverClientId == null && !_isFirebaseReady) {
+      if (serverClientId.isEmpty && !_isFirebaseReady) {
         await Future.delayed(const Duration(milliseconds: 700));
         _currentUser = const User(
           id: 'google-demo-user',

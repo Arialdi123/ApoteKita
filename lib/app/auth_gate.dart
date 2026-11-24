@@ -57,7 +57,8 @@ class AuthGate extends StatelessWidget {
 
   bool _isFirebaseAvailable() {
     try {
-      return fb_auth.FirebaseAuth.instance != null;
+      fb_auth.FirebaseAuth.instance;
+      return true;
     } catch (_) {
       return false;
     }

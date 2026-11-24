@@ -68,10 +68,10 @@ class _LoginScreenState extends State<LoginScreen>
   void _scrollToActiveField(GlobalKey key) {
     Future.delayed(const Duration(milliseconds: 250), () {
       if (!mounted) return;
-      final context = key.currentContext;
-      if (context != null) {
+      final currentCtx = key.currentContext;
+      if (currentCtx != null && currentCtx.mounted) {
         Scrollable.ensureVisible(
-          context,
+          currentCtx,
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeInOut,
           alignment: 0.35,
