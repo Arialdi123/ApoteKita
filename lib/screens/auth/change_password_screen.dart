@@ -157,12 +157,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
                       child: Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              AppColors.green.withValues(alpha: 0.12),
-                              AppColors.cyan.withValues(alpha: 0.12),
-                            ],
-                          ),
+                          color: AppColors.green.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
