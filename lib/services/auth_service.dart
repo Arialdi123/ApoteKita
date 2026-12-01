@@ -312,10 +312,12 @@ class AuthService {
       );
     } catch (e) {
       debugPrint('Google Sign-In Error: $e');
-      // Simulasi demo jika di lingkungan simulator tanpa Google Play Services
+      // Simulasi demo jika di lingkungan simulator atau browser web (Web tidak support native Google Auth SDK)
       if (kDebugMode &&
-          (e.toString().contains('PlatformException') ||
-              e.toString().contains('UnsupportedError'))) {
+          (kIsWeb ||
+              e.toString().contains('PlatformException') ||
+              e.toString().contains('UnsupportedError') ||
+              e.toString().contains('UnimplementedError'))) {
         await Future.delayed(const Duration(milliseconds: 600));
         _currentUser = const User(
           id: 'google-demo-user',
