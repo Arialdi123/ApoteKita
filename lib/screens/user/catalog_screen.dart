@@ -128,7 +128,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           icon: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              gradient: AppColors.brandGradient,
+              color: AppColors.green,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.compare_arrows_rounded,

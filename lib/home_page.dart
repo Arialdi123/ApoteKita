@@ -71,11 +71,7 @@ class HomePage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6CE421), Color(0xFF0CA9BA)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: const Color(0xFF10B981),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Column(

@@ -151,16 +151,14 @@ class _GradientButtonState extends State<GradientButton>
           height: widget.height,
           width: double.infinity,
           decoration: BoxDecoration(
-            gradient: widget.onPressed == null || widget.isLoading
-                ? const LinearGradient(
-                    colors: [Color(0xFFB0BEC5), Color(0xFF90A4AE)],
-                  )
-                : AppColors.brandGradient,
+            color: widget.onPressed == null || widget.isLoading
+                ? const Color(0xFFB0BEC5)
+                : AppColors.green,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               if (widget.onPressed != null && !widget.isLoading)
                 BoxShadow(
-                  color: AppColors.green.withValues(alpha: 0.35),
+                  color: AppColors.green.withValues(alpha: 0.25),
                   blurRadius: 12,
                   offset: const Offset(0, 5),
                 ),
@@ -255,5 +253,215 @@ class AppTextField extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+// ─── Custom Curved Footer Bar (Shared All Roles) ──────────────────────────────
+class CurvedFooterItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+
+  const CurvedFooterItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
+}
+
+class CurvedFooterBar extends StatelessWidget {
+  final int selectedIndex;
+  final List<CurvedFooterItem> items;
+  final ValueChanged<int> onTap;
+
+  const CurvedFooterBar({
+    super.key,
+    required this.selectedIndex,
+    required this.items,
+    required this.onTap,
+  });
+
+  // Mengikuti color palette yang disesuaikan di role pengguna
+  static const Color _barColor = Color.fromARGB(255, 9, 191, 76);
+  static const Color _cradleColor = Color.fromARGB(255, 255, 238, 3);
+  static const double _barHeight = 64.0;
+  static const double _topProtrusion = 14.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+
+    return Container(
+      color: AppColors.background,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: _barHeight + _topProtrusion,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final totalWidth = constraints.maxWidth;
+                final itemWidth = totalWidth / items.length;
+                final cradleWidth = (itemWidth * 0.96).clamp(66.0, 90.0);
+
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // ── Bar dasar hijau ─────────────────────────────────────
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: _topProtrusion,
+                      bottom: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: _barColor,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.10),
+                              blurRadius: 12,
+                              offset: const Offset(0, -3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // ── Kurva kuning & lingkaran aktif yang meluncur halus ──
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: selectedIndex.toDouble()),
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, animIndex, _) {
+                        final centerX = (animIndex + 0.5) * itemWidth;
+                        final left = centerX - (cradleWidth / 2);
+
+                        return Positioned(
+                          left: left,
+                          top: 0,
+                          width: cradleWidth,
+                          height: _barHeight + _topProtrusion - 6,
+                          child: CustomPaint(
+                            painter: _FooterCradlePainter(color: _cradleColor),
+                            child: Align(
+                              alignment: const Alignment(0, -0.15),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: const BoxDecoration(
+                                  color: _barColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  items[selectedIndex].activeIcon,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                    // ── Item-item ikon di atas bar ──────────────────────────
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: _topProtrusion,
+                      bottom: 0,
+                      child: Row(
+                        children: List.generate(items.length, (i) {
+                          final isSelected = i == selectedIndex;
+                          return Expanded(
+                            child: Semantics(
+                              label: items[i].label,
+                              selected: isSelected,
+                              button: true,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => onTap(i),
+                                child: SizedBox(
+                                  height: _barHeight,
+                                  child: Center(
+                                    child: AnimatedOpacity(
+                                      opacity: isSelected ? 0.0 : 1.0,
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      child: Icon(
+                                        items[i].icon,
+                                        color:
+                                            Colors.white.withValues(alpha: 0.85),
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+
+          // ── Safe area bawah (untuk gesture bar / navigation bar HP) ─────
+          if (bottomPad > 0)
+            Container(
+              height: bottomPad,
+              color: _barColor,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FooterCradlePainter extends CustomPainter {
+  final Color color;
+
+  const _FooterCradlePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    final path = Path()
+      ..moveTo(w * 0.04, h * 0.16)
+      ..quadraticBezierTo(w * 0.5, -h * 0.04, w * 0.96, h * 0.16)
+      ..cubicTo(
+        w * 0.90,
+        h * 0.28,
+        w * 0.80,
+        h * 0.96,
+        w * 0.50,
+        h * 0.96,
+      )
+      ..cubicTo(
+        w * 0.20,
+        h * 0.96,
+        w * 0.10,
+        h * 0.28,
+        w * 0.04,
+        h * 0.16,
+      )
+      ..close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FooterCradlePainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }

@@ -170,7 +170,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                  color: AppColors.green,
                 ),
                 child: Center(
                   child: Column(
