@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/order.dart';
 import '../models/cart_item.dart';
@@ -13,9 +14,22 @@ class OrderService extends ChangeNotifier {
   final List<Order> _orders = [];
   int _orderCounter = 4;
 
-  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  CollectionReference<Map<String, dynamic>> get _ordersRef =>
-      _firestore.collection('orders');
+  bool get _isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  CollectionReference<Map<String, dynamic>>? get _ordersRef {
+    if (!_isFirebaseReady) return null;
+    try {
+      return FirebaseFirestore.instance.collection('orders');
+    } catch (_) {
+      return null;
+    }
+  }
 
   OrderService._internal() {
     // Mulai dengan data awal sebagai fallback
@@ -24,15 +38,29 @@ class OrderService extends ChangeNotifier {
     initFirestoreSync();
   }
 
-  /// Sinkronkan pesanan dari Cloud Firestore
+  /// Sinkronkan pesanan dari Cloud Firestore (sekaligus auto-seed jika koleksi masih kosong)
   Future<void> initFirestoreSync({String? userId}) async {
+    final ref = _ordersRef;
+    if (ref == null) return;
+
     try {
-      Query<Map<String, dynamic>> query = _ordersRef;
+      Query<Map<String, dynamic>> query = ref;
       if (userId != null && userId.isNotEmpty) {
         query = query.where('userId', isEqualTo: userId);
       }
 
       final snapshot = await query.get();
+      if (snapshot.docs.isEmpty && (userId == null || userId.isEmpty)) {
+        // Seed pesanan awal agar koleksi 'orders' langsung tersedia di Firestore
+        final batch = FirebaseFirestore.instance.batch();
+        for (final order in _orders) {
+          batch.set(ref.doc(order.id), order.toMap(), SetOptions(merge: true));
+        }
+        await batch.commit();
+        debugPrint('✅ Berhasil seeding ${_orders.length} pesanan awal ke Firestore!');
+        return;
+      }
+
       if (snapshot.docs.isNotEmpty) {
         final firestoreOrders = snapshot.docs.map((doc) {
           final data = doc.data();
@@ -92,7 +120,8 @@ class OrderService extends ChangeNotifier {
     final now = DateTime.now();
     final dateStr =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
-    final id = 'ORD-$dateStr-${_orderCounter.toString().padLeft(3, '0')}';
+    final uniqueSuffix = (now.millisecondsSinceEpoch % 10000).toString().padLeft(4, '0');
+    final id = 'ORD-$dateStr-${_orderCounter.toString().padLeft(3, '0')}-$uniqueSuffix';
     _orderCounter++;
 
     final subtotal = items.fold(0, (totalSum, item) => totalSum + item.subtotal);
@@ -130,8 +159,10 @@ class OrderService extends ChangeNotifier {
 
   /// Menyimpan pesanan ke Cloud Firestore
   Future<void> _saveOrderToFirestore(Order order) async {
+    final ref = _ordersRef;
+    if (ref == null) return;
     try {
-      await _ordersRef.doc(order.id).set(order.toMap(), SetOptions(merge: true));
+      await ref.doc(order.id).set(order.toMap(), SetOptions(merge: true));
       debugPrint('✅ Pesanan ${order.id} berhasil disimpan ke Cloud Firestore!');
     } catch (e) {
       debugPrint('⚠️ Gagal menyimpan pesanan ke Cloud Firestore: $e');
@@ -153,11 +184,8 @@ class OrderService extends ChangeNotifier {
 
     notifyListeners();
 
-    // Perbarui ke Firestore
-    _updateFirestore(orderId, {
-      'paymentStatus': order.paymentStatus.name,
-      'orderStatus': order.orderStatus.name,
-    });
+    // Perbarui ke Firestore (gunakan merge agar aman jika doc belum ada)
+    _saveOrderToFirestore(order);
 
     return true;
   }
@@ -170,10 +198,7 @@ class OrderService extends ChangeNotifier {
     _orders[index].orderStatus = status;
     notifyListeners();
 
-    // Perbarui ke Firestore
-    _updateFirestore(orderId, {
-      'orderStatus': status.name,
-    });
+    _saveOrderToFirestore(_orders[index]);
 
     return true;
   }
@@ -191,11 +216,7 @@ class OrderService extends ChangeNotifier {
 
     notifyListeners();
 
-    // Perbarui ke Firestore
-    _updateFirestore(orderId, {
-      'orderStatus': order.orderStatus.name,
-      'paymentStatus': order.paymentStatus.name,
-    });
+    _saveOrderToFirestore(order);
 
     return true;
   }
@@ -213,10 +234,7 @@ class OrderService extends ChangeNotifier {
     order.orderStatus = OrderStatus.cancelled;
     notifyListeners();
 
-    // Perbarui ke Firestore
-    _updateFirestore(orderId, {
-      'orderStatus': OrderStatus.cancelled.name,
-    });
+    _saveOrderToFirestore(order);
 
     return true;
   }
@@ -239,10 +257,7 @@ class OrderService extends ChangeNotifier {
     _orders[index].problemReport = report;
     notifyListeners();
 
-    // Perbarui ke Firestore
-    _updateFirestore(orderId, {
-      'problemReport': report.toMap(),
-    });
+    _saveOrderToFirestore(_orders[index]);
 
     return true;
   }
@@ -262,19 +277,7 @@ class OrderService extends ChangeNotifier {
     _orders[index].problemReport = updatedReport;
     notifyListeners();
 
-    _updateFirestore(orderId, {
-      'problemReport': updatedReport.toMap(),
-    });
+    _saveOrderToFirestore(_orders[index]);
     return true;
-  }
-
-  /// Helper untuk mengupdate dokumen di Cloud Firestore
-  Future<void> _updateFirestore(String orderId, Map<String, dynamic> data) async {
-    try {
-      await _ordersRef.doc(orderId).update(data);
-      debugPrint('✅ Dokumen $orderId berhasil diupdate di Firestore!');
-    } catch (e) {
-      debugPrint('⚠️ Gagal update Firestore untuk $orderId: $e');
-    }
   }
 }

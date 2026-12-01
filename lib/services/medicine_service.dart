@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/medicine.dart';
 import '../models/cart_item.dart';
@@ -17,9 +18,22 @@ class MedicineService extends ChangeNotifier {
     initFirestoreSync();
   }
 
-  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  CollectionReference<Map<String, dynamic>> get _medicinesRef =>
-      _firestore.collection('medicines');
+  bool get _isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  CollectionReference<Map<String, dynamic>>? get _medicinesRef {
+    if (!_isFirebaseReady) return null;
+    try {
+      return FirebaseFirestore.instance.collection('medicines');
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Daftar obat di memori yang selalu sinkron untuk UI reaktif
   List<Medicine> get medicinesList => List.unmodifiable(_medicines);
@@ -29,8 +43,11 @@ class MedicineService extends ChangeNotifier {
       _medicines.where((m) => m.stock <= 20).toList();
 
   Future<void> initFirestoreSync() async {
+    final ref = _medicinesRef;
+    if (ref == null) return;
+
     try {
-      final snapshot = await _medicinesRef.get();
+      final snapshot = await ref.get();
       if (snapshot.docs.isNotEmpty) {
         final loaded = snapshot.docs.map((doc) {
           final data = doc.data();
@@ -49,28 +66,36 @@ class MedicineService extends ChangeNotifier {
 
   // ─── Get All Medicines ────────────────────────────────────────────────────────
   Future<List<Medicine>> getMedicines() async {
-    try {
-      final snapshot = await _medicinesRef.get();
-      if (snapshot.docs.isNotEmpty) {
-        final loaded = snapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return Medicine.fromMap(data);
-        }).toList();
-        _medicines
-          ..clear()
-          ..addAll(loaded);
-        return List.unmodifiable(_medicines);
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        final snapshot = await ref.get();
+        if (snapshot.docs.isNotEmpty) {
+          final loaded = snapshot.docs.map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return Medicine.fromMap(data);
+          }).toList();
+          _medicines
+            ..clear()
+            ..addAll(loaded);
+          return List.unmodifiable(_medicines);
+        }
+      } catch (e) {
+        debugPrint('Firestore getMedicines error (using in-memory): $e');
       }
-    } catch (e) {
-      debugPrint('Firestore getMedicines error (using in-memory): $e');
     }
     return List.unmodifiable(_medicines);
   }
 
   // ─── Get Medicine Stream (Realtime) ──────────────────────────────────────────
   Stream<List<Medicine>> getMedicinesStream() {
-    return _medicinesRef.snapshots().map<List<Medicine>>((snapshot) {
+    final ref = _medicinesRef;
+    if (ref == null) {
+      return Stream.value(List<Medicine>.from(_medicines));
+    }
+
+    return ref.snapshots().map<List<Medicine>>((snapshot) {
       if (snapshot.docs.isNotEmpty) {
         final loaded = snapshot.docs.map((doc) {
           final data = doc.data();
@@ -96,15 +121,18 @@ class MedicineService extends ChangeNotifier {
       return local;
     } catch (_) {}
 
-    try {
-      final doc = await _medicinesRef.doc(id).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        data['id'] = doc.id;
-        return Medicine.fromMap(data);
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        final doc = await ref.doc(id).get();
+        if (doc.exists && doc.data() != null) {
+          final data = doc.data()!;
+          data['id'] = doc.id;
+          return Medicine.fromMap(data);
+        }
+      } catch (e) {
+        debugPrint('Firestore getMedicineById error: $e');
       }
-    } catch (e) {
-      debugPrint('Firestore getMedicineById error: $e');
     }
     return null;
   }
@@ -130,10 +158,13 @@ class MedicineService extends ChangeNotifier {
     _medicines.insert(0, toSave);
     notifyListeners();
 
-    try {
-      await _medicinesRef.doc(newId).set(toSave.toMap());
-    } catch (e) {
-      debugPrint('Firestore addMedicine error: $e');
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        await ref.doc(newId).set(toSave.toMap());
+      } catch (e) {
+        debugPrint('Firestore addMedicine error: $e');
+      }
     }
     return toSave;
   }
@@ -147,12 +178,15 @@ class MedicineService extends ChangeNotifier {
     }
     notifyListeners();
 
-    try {
-      await _medicinesRef
-          .doc(updated.id)
-          .set(updated.toMap(), SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('Firestore updateMedicine error: $e');
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        await ref
+            .doc(updated.id)
+            .set(updated.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Firestore updateMedicine error: $e');
+      }
     }
   }
 
@@ -169,16 +203,22 @@ class MedicineService extends ChangeNotifier {
     _medicines[idx] = updated;
     notifyListeners();
 
-    try {
-      await _medicinesRef.doc(medicineId).update({'stock': safeStock});
-    } catch (e) {
-      debugPrint('Firestore updateStock error: $e');
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        await ref.doc(medicineId).set({'stock': safeStock}, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Firestore updateStock error: $e');
+      }
     }
   }
 
   Future<void> reduceStockForOrder(List<CartItem> items) async {
+    final itemsCopy = List<CartItem>.from(items);
+    final ref = _medicinesRef;
     bool changed = false;
-    for (final cartItem in items) {
+
+    for (final cartItem in itemsCopy) {
       final idx = _medicines.indexWhere((m) => m.id == cartItem.medicineId);
       if (idx != -1) {
         final current = _medicines[idx];
@@ -190,12 +230,14 @@ class MedicineService extends ChangeNotifier {
         });
         changed = true;
 
-        try {
-          await _medicinesRef
-              .doc(cartItem.medicineId)
-              .update({'stock': newStock});
-        } catch (e) {
-          debugPrint('Firestore reduceStock error: $e');
+        if (ref != null) {
+          try {
+            await ref
+                .doc(cartItem.medicineId)
+                .set({'stock': newStock}, SetOptions(merge: true));
+          } catch (e) {
+            debugPrint('Firestore reduceStock error: $e');
+          }
         }
       }
     }
@@ -208,10 +250,13 @@ class MedicineService extends ChangeNotifier {
     _medicines.removeWhere((m) => m.id == medicineId);
     notifyListeners();
 
-    try {
-      await _medicinesRef.doc(medicineId).delete();
-    } catch (e) {
-      debugPrint('Firestore deleteMedicine error: $e');
+    final ref = _medicinesRef;
+    if (ref != null) {
+      try {
+        await ref.doc(medicineId).delete();
+      } catch (e) {
+        debugPrint('Firestore deleteMedicine error: $e');
+      }
     }
   }
 
@@ -284,10 +329,12 @@ class MedicineService extends ChangeNotifier {
 
   // ─── Database Seeder (Upload Data Dummy ke Firestore) ────────────────────────
   Future<void> seedMedicinesToFirestore({bool overwrite = false}) async {
+    final ref = _medicinesRef;
+    if (ref == null) return;
     try {
-      final batch = _firestore.batch();
+      final batch = FirebaseFirestore.instance.batch();
       for (final med in dummyMedicines) {
-        final docRef = _medicinesRef.doc(med.id);
+        final docRef = ref.doc(med.id);
         if (overwrite) {
           batch.set(docRef, med.toMap());
         } else {
@@ -304,12 +351,15 @@ class MedicineService extends ChangeNotifier {
   }
 
   Future<void> seedIfEmpty() async {
+    final ref = _medicinesRef;
+    if (ref == null) return;
     try {
-      final snapshot = await _medicinesRef.limit(1).get();
+      final snapshot = await ref.limit(1).get();
       if (snapshot.docs.isEmpty) {
         debugPrint(
             'Koleksi medicines kosong di Firestore, memulai seeding...');
         await seedMedicinesToFirestore();
+        notifyListeners();
       } else {
         await initFirestoreSync();
       }

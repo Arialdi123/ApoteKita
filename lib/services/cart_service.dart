@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/medicine.dart';
 import '../models/cart_item.dart';
 
@@ -10,7 +12,8 @@ class CartResult {
   const CartResult({required this.success, required this.message});
 }
 
-/// Service pengelola Keranjang Belanja (in-memory state dengan ChangeNotifier)
+/// Service pengelola Keranjang Belanja.
+/// Sinkron dengan Cloud Firestore (koleksi 'carts') + reaktif dengan ChangeNotifier.
 class CartService extends ChangeNotifier {
   // Singleton pattern
   static final CartService _instance = CartService._internal();
@@ -18,6 +21,97 @@ class CartService extends ChangeNotifier {
   CartService._internal();
 
   final List<CartItem> _items = [];
+  String? _activeUserId;
+
+  bool get _isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  CollectionReference<Map<String, dynamic>>? get _cartsRef {
+    if (!_isFirebaseReady) return null;
+    try {
+      return FirebaseFirestore.instance.collection('carts');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sinkronkan keranjang dari Cloud Firestore berdasarkan userId aktif.
+  /// Panggil dengan null saat logout untuk mengosongkan state lokal.
+  Future<void> setUserAndSync(String? userId) async {
+    if (userId == null || userId.isEmpty) {
+      _activeUserId = null;
+      _items.clear();
+      notifyListeners();
+      return;
+    }
+
+    final previousUserId = _activeUserId;
+    _activeUserId = userId;
+    final ref = _cartsRef;
+    if (ref == null) return;
+
+    try {
+      final doc = await ref.doc(userId).get();
+      if (doc.exists && doc.data() != null) {
+        final rawItems = doc.data()!['items'] as List<dynamic>? ?? [];
+        final remoteItems = rawItems
+            .map((e) => CartItem.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
+
+        // Jika sebelumnya sempat ada item guest yang ditambahkan sebelum login,
+        // gabungkan ke keranjang user lalu simpan ulang ke Firestore.
+        if (previousUserId == null && _items.isNotEmpty) {
+          for (final localItem in _items) {
+            final idx = remoteItems
+                .indexWhere((r) => r.medicineId == localItem.medicineId);
+            if (idx != -1) {
+              final combined =
+                  (remoteItems[idx].quantity + localItem.quantity)
+                      .clamp(1, remoteItems[idx].stock > 0 ? remoteItems[idx].stock : 999);
+              remoteItems[idx].quantity = combined;
+            } else {
+              remoteItems.add(localItem);
+            }
+          }
+          _items
+            ..clear()
+            ..addAll(remoteItems);
+          notifyListeners();
+          await _saveCartToFirestore();
+        } else {
+          _items
+            ..clear()
+            ..addAll(remoteItems);
+          notifyListeners();
+        }
+      } else if (_items.isNotEmpty) {
+        await _saveCartToFirestore();
+      }
+    } catch (e) {
+      debugPrint('CartService Firestore sync notice: $e');
+    }
+  }
+
+  Future<void> _saveCartToFirestore() async {
+    final userId = _activeUserId;
+    final ref = _cartsRef;
+    if (userId == null || userId.isEmpty || ref == null) return;
+
+    try {
+      await ref.doc(userId).set({
+        'userId': userId,
+        'items': _items.map((i) => i.toMap()).toList(),
+        'updatedAt': DateTime.now().toIso8601String(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('CartService Firestore save notice: $e');
+    }
+  }
 
   /// Daftar item di keranjang (unmodifiable list view)
   List<CartItem> get items => List.unmodifiable(_items);
@@ -53,7 +147,8 @@ class CartService extends ChangeNotifier {
       );
     }
 
-    final existingIndex = _items.indexWhere((item) => item.medicineId == medicine.id);
+    final existingIndex =
+        _items.indexWhere((item) => item.medicineId == medicine.id);
 
     if (existingIndex != -1) {
       final existingItem = _items[existingIndex];
@@ -68,6 +163,7 @@ class CartService extends ChangeNotifier {
 
       existingItem.quantity = newQuantity;
       notifyListeners();
+      _saveCartToFirestore();
       return const CartResult(
         success: true,
         message: 'Obat berhasil ditambahkan ke keranjang.',
@@ -82,6 +178,7 @@ class CartService extends ChangeNotifier {
 
       _items.add(CartItem.fromMedicine(medicine, quantity: quantity));
       notifyListeners();
+      _saveCartToFirestore();
       return const CartResult(
         success: true,
         message: 'Obat berhasil ditambahkan ke keranjang.',
@@ -117,6 +214,7 @@ class CartService extends ChangeNotifier {
 
     item.quantity = newQuantity;
     notifyListeners();
+    _saveCartToFirestore();
     return const CartResult(
       success: true,
       message: 'Jumlah berhasil diperbarui.',
@@ -127,11 +225,13 @@ class CartService extends ChangeNotifier {
   void removeFromCart(String medicineId) {
     _items.removeWhere((item) => item.medicineId == medicineId);
     notifyListeners();
+    _saveCartToFirestore();
   }
 
   /// Kosongkan seluruh keranjang
   void clearCart() {
     _items.clear();
     notifyListeners();
+    _saveCartToFirestore();
   }
 }

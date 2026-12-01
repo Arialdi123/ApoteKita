@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
+import 'cart_service.dart';
 
 /// Hasil operasi autentikasi
 class AuthResult {
@@ -409,6 +410,7 @@ class AuthService extends ChangeNotifier {
       } catch (_) {}
 
       _currentUser = User.fromMap(localMap);
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -436,6 +438,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -486,6 +489,7 @@ class AuthService extends ChangeNotifier {
           );
           _currentUser = created;
           await _upsertLocalAndFirestoreUser(created);
+          CartService().setUserAndSync(created.id);
           return AuthResult(
             success: true,
             message: 'Akun berhasil dibuat. Selamat datang di ApoteKita!',
@@ -524,6 +528,7 @@ class AuthService extends ChangeNotifier {
     );
     await _upsertLocalAndFirestoreUser(newUser, password: password);
     _currentUser = newUser;
+    CartService().setUserAndSync(newUser.id);
 
     return AuthResult(
       success: true,
@@ -578,6 +583,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL ?? googleUser.photoUrl,
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
 
           return AuthResult(
@@ -595,6 +601,7 @@ class AuthService extends ChangeNotifier {
         phone: '',
         photoUrl: googleUser.photoUrl,
       );
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
 
       return AuthResult(
@@ -653,6 +660,8 @@ class AuthService extends ChangeNotifier {
           email: 'google.user@example.com',
           phone: '081298765432',
         );
+        await _upsertLocalAndFirestoreUser(_currentUser!);
+        CartService().setUserAndSync(_currentUser!.id);
         notifyListeners();
         return AuthResult(
           success: true,
@@ -694,6 +703,7 @@ class AuthService extends ChangeNotifier {
                   phone: fbUser.phoneNumber ?? phoneNumber,
                 );
                 _currentUser = user;
+                CartService().setUserAndSync(user.id);
                 notifyListeners();
                 onAutoVerified(user);
               }
@@ -742,6 +752,7 @@ class AuthService extends ChangeNotifier {
             email: fbUser.email ?? '',
             phone: fbUser.phoneNumber ?? phoneNumber ?? '',
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -770,6 +781,8 @@ class AuthService extends ChangeNotifier {
         email: '',
         phone: phoneNumber ?? '081234567890',
       );
+      await _upsertLocalAndFirestoreUser(_currentUser!);
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -823,6 +836,20 @@ class AuthService extends ChangeNotifier {
       );
     }
 
+    final fbUser = _firebaseAuth?.currentUser;
+    if (fbUser != null && fbUser.email == _currentUser!.email) {
+      try {
+        await fbUser.updatePassword(newPassword);
+      } on fb_auth.FirebaseAuthException catch (e) {
+        return AuthResult(
+          success: false,
+          message: _mapFirebaseAuthError(e.code, e.message),
+        );
+      } catch (e) {
+        debugPrint('Firebase updatePassword notice: $e');
+      }
+    }
+
     final userMap = _users.firstWhere(
       (u) =>
           u['email'].toString().toLowerCase() ==
@@ -831,14 +858,29 @@ class AuthService extends ChangeNotifier {
       orElse: () => {},
     );
 
-    if (userMap.isEmpty) {
+    if (userMap.isEmpty && fbUser == null) {
       return const AuthResult(
         success: false,
         message: 'Password lama tidak sesuai.',
       );
     }
 
-    userMap['password'] = newPassword;
+    if (userMap.isNotEmpty) {
+      userMap['password'] = newPassword;
+    }
+
+    final ref = _usersRef;
+    if (ref != null) {
+      try {
+        await ref.doc(_currentUser!.id).set(
+          {'password': newPassword},
+          SetOptions(merge: true),
+        );
+      } catch (e) {
+        debugPrint('Firestore update password notice: $e');
+      }
+    }
+
     return const AuthResult(
       success: true,
       message: 'Password berhasil diubah.',
@@ -867,6 +909,7 @@ class AuthService extends ChangeNotifier {
       role: role,
       allergies: allergies,
     );
+    CartService().setUserAndSync(_currentUser!.id);
 
     // Sinkronkan role dari Firestore di latar belakang jika ada pembaruan Admin
     _resolveAndPersistFirebaseUser(
@@ -893,6 +936,7 @@ class AuthService extends ChangeNotifier {
       await _firebaseAuth?.signOut();
     } catch (_) {}
     _currentUser = null;
+    await CartService().setUserAndSync(null);
     notifyListeners();
   }
 
