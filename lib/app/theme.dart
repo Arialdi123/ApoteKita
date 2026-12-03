@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Brand colors (dari Splash Screen)
-  static const Color green = Color(0xFF4CAF50);
-  static const Color greenLight = Color(0xFF6CE421);
-  static const Color cyan = Color(0xFF0CA9BA);
+  // Brand colors — Emerald Green, Medical Blue, Amber Yellow
+  static const Color green = Color(0xFF10B981);
+  static const Color greenLight = Color(0xFF34D399);
+  static const Color cyan = Color(0xFF0284C7);
+  static const Color amber = Color(0xFFF59E0B);
 
   // Background
   static const Color background = Color(0xFFF8F9FA);
@@ -27,7 +28,7 @@ class AppColors {
 
   // Gradient utama brand
   static const LinearGradient brandGradient = LinearGradient(
-    colors: [greenLight, cyan],
+    colors: [green, cyan],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

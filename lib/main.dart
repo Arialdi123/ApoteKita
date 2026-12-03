@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'app/theme.dart';
 import 'app/routes.dart';
 import 'app/auth_gate.dart';
@@ -30,25 +31,34 @@ import 'screens/user/order_success_screen.dart';
 import 'screens/user/orders_screen.dart';
 import 'screens/user/order_detail_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'services/medicine_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Kunci orientasi ke portrait only
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  // Kunci orientasi ke portrait only (khusus mobile Android/iOS)
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
-  // Status bar transparan agar splash native menyatu
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-  ));
+    // Status bar transparan agar splash native menyatu
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+    ));
+  }
 
   try {
-    await Firebase.initializeApp();
+    if (kIsWeb) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.web,
+      ).timeout(const Duration(seconds: 3));
+    } else {
+      await Firebase.initializeApp();
+    }
     // Otomatis isi koleksi medicines di Firestore jika masih kosong
     MedicineService().seedIfEmpty();
   } catch (e) {

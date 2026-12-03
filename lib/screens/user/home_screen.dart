@@ -7,6 +7,7 @@ import '../../models/medicine.dart';
 import '../../data/education_data.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/app_widgets.dart';
 import 'catalog_screen.dart';
 import 'orders_screen.dart';
 import 'consultation_tab.dart';
@@ -45,59 +46,37 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBottomNav() {
     const items = [
-      BottomNavigationBarItem(
-        icon: Icon(Icons.home_outlined),
-        activeIcon: Icon(Icons.home_rounded),
+      CurvedFooterItem(
+        icon: Icons.home_rounded,
+        activeIcon: Icons.home_rounded,
         label: 'Beranda',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.medical_services_outlined),
-        activeIcon: Icon(Icons.medical_services_rounded),
+      CurvedFooterItem(
+        icon: Icons.medical_services_rounded,
+        activeIcon: Icons.medical_services_rounded,
         label: 'Katalog',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.receipt_long_outlined),
-        activeIcon: Icon(Icons.receipt_long_rounded),
+      CurvedFooterItem(
+        icon: Icons.receipt_long_rounded,
+        activeIcon: Icons.receipt_long_rounded,
         label: 'Pesanan',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.support_agent_outlined),
-        activeIcon: Icon(Icons.support_agent_rounded),
+      CurvedFooterItem(
+        icon: Icons.support_agent_rounded,
+        activeIcon: Icons.support_agent_rounded,
         label: 'Konsultasi',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.person_outline),
-        activeIcon: Icon(Icons.person_rounded),
+      CurvedFooterItem(
+        icon: Icons.person_rounded,
+        activeIcon: Icons.person_rounded,
         label: 'Profil',
       ),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (i) => setState(() => _selectedIndex = i),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        selectedItemColor: AppColors.green,
-        unselectedItemColor: AppColors.textSecondary,
-        selectedLabelStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: const TextStyle(fontSize: 11),
-        items: items,
-      ),
+    return CurvedFooterBar(
+      selectedIndex: _selectedIndex,
+      items: items,
+      onTap: (i) => setState(() => _selectedIndex = i),
     );
   }
 }
@@ -114,14 +93,14 @@ class _BerandaTabState extends State<_BerandaTab> {
   List<Medicine> _popularMeds = [];
   bool _loadingMeds = true;
 
-  // Kategori shortcut di home
+  // Kategori shortcut di home — menggunakan palet warna ApoteKita (#10B981, #0284C7, #F59E0B)
   static const _quickCategories = [
-    {'label': 'Vitamin', 'icon': Icons.health_and_safety_rounded, 'color': 0xFF4CAF50, 'cat': 'Vitamin'},
-    {'label': 'Obat Flu', 'icon': Icons.medical_services_rounded, 'color': 0xFF0CA9BA, 'cat': 'Obat Flu'},
-    {'label': 'Obat Demam', 'icon': Icons.thermostat_rounded, 'color': 0xFFFF7043, 'cat': 'Obat Demam'},
-    {'label': 'Suplemen', 'icon': Icons.spa_rounded, 'color': 0xFF66BB6A, 'cat': 'Suplemen'},
-    {'label': 'Obat Batuk', 'icon': Icons.local_pharmacy_rounded, 'color': 0xFF7B61FF, 'cat': 'Obat Batuk'},
-    {'label': 'Pencernaan', 'icon': Icons.medication_rounded, 'color': 0xFFFF9800, 'cat': 'Obat Pencernaan'},
+    {'label': 'Vitamin', 'icon': Icons.health_and_safety_rounded, 'color': 0xFF10B981, 'cat': 'Vitamin'},
+    {'label': 'Obat Flu', 'icon': Icons.medical_services_rounded, 'color': 0xFF0284C7, 'cat': 'Obat Flu'},
+    {'label': 'Obat Demam', 'icon': Icons.thermostat_rounded, 'color': 0xFFF59E0B, 'cat': 'Obat Demam'},
+    {'label': 'Suplemen', 'icon': Icons.spa_rounded, 'color': 0xFF10B981, 'cat': 'Suplemen'},
+    {'label': 'Obat Batuk', 'icon': Icons.local_pharmacy_rounded, 'color': 0xFF0284C7, 'cat': 'Obat Batuk'},
+    {'label': 'Pencernaan', 'icon': Icons.medication_rounded, 'color': 0xFFF59E0B, 'cat': 'Obat Pencernaan'},
   ];
 
   @override
@@ -185,7 +164,7 @@ class _BerandaTabState extends State<_BerandaTab> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.cyan,
+                      color: Color.fromARGB(255, 10, 171, 251),
                     ),
                   ),
                 ],
@@ -193,7 +172,7 @@ class _BerandaTabState extends State<_BerandaTab> {
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.notifications_outlined,
+                icon: const Icon(Icons.notifications_rounded,
                     color: AppColors.textPrimary),
                 onPressed: () {},
               ),
@@ -323,15 +302,11 @@ class _BerandaTabState extends State<_BerandaTab> {
         width: double.infinity,
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF4CAF50), Color(0xFF0CA9BA)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: AppColors.green,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF4CAF50).withValues(alpha: 0.3),
+              color: AppColors.green.withValues(alpha: 0.25),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -581,7 +556,7 @@ class _ProfilTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: const BoxDecoration(
-                gradient: AppColors.brandGradient,
+                color: AppColors.green,
                 shape: BoxShape.circle,
               ),
               child: Container(

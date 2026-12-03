@@ -153,8 +153,8 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
                     Center(
                       child: Container(
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.brandGradient,
+                        decoration: const BoxDecoration(
+                          color: AppColors.green,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -206,14 +206,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.cyan.withValues(alpha: 0.08),
-            AppColors.green.withValues(alpha: 0.08),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.cyan.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.cyan.withValues(alpha: 0.2)),
       ),
@@ -374,7 +367,6 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
     Color color;
     IconData icon;
     String statusLabel;
-    LinearGradient gradient;
 
     switch (level) {
       case InteractionLevel.none:
@@ -383,31 +375,19 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
         statusLabel = isNotInDatabase
             ? 'Tidak Ada Data Interaksi'
             : 'Tidak Ada Interaksi Signifikan';
-        gradient = LinearGradient(colors: [
-          AppColors.green.withValues(alpha: 0.08),
-          AppColors.green.withValues(alpha: 0.03),
-        ]);
       case InteractionLevel.caution:
-        color = const Color(0xFFFF9800);
+        color = AppColors.amber;
         icon = Icons.warning_rounded;
         statusLabel = 'Perlu Perhatian';
-        gradient = LinearGradient(colors: [
-          const Color(0xFFFF9800).withValues(alpha: 0.08),
-          const Color(0xFFFF9800).withValues(alpha: 0.03),
-        ]);
       case InteractionLevel.moderate:
         color = AppColors.error;
         icon = Icons.dangerous_rounded;
         statusLabel = 'Potensi Interaksi Berbahaya';
-        gradient = LinearGradient(colors: [
-          AppColors.error.withValues(alpha: 0.08),
-          AppColors.error.withValues(alpha: 0.03),
-        ]);
     }
 
     return Container(
       decoration: BoxDecoration(
-        gradient: gradient,
+        color: color.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),

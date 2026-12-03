@@ -54,7 +54,7 @@ class OrderSuccessScreen extends StatelessWidget {
                       width: 76,
                       height: 76,
                       decoration: const BoxDecoration(
-                        gradient: AppColors.brandGradient,
+                        color: AppColors.green,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(

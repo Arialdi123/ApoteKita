@@ -111,14 +111,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             child: Container(
               padding: const EdgeInsets.all(28),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.cyan.withValues(alpha: 0.12),
-                    AppColors.green.withValues(alpha: 0.12),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: AppColors.cyan.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -201,7 +194,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         Container(
           padding: const EdgeInsets.all(28),
           decoration: const BoxDecoration(
-            gradient: AppColors.brandGradient,
+            color: AppColors.green,
             shape: BoxShape.circle,
           ),
           child: const Icon(

@@ -59,14 +59,7 @@ class MedicineCard extends StatelessWidget {
             Container(
               height: 100,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.green.withValues(alpha: 0.08),
-                    AppColors.cyan.withValues(alpha: 0.08),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: AppColors.green.withValues(alpha: 0.08),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(16),
                 ),
@@ -193,12 +186,7 @@ class MedicineCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.green.withValues(alpha: 0.1),
-                    AppColors.cyan.withValues(alpha: 0.1),
-                  ],
-                ),
+                color: AppColors.green.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -256,8 +244,7 @@ class CategoryChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          gradient: isSelected ? AppColors.brandGradient : null,
-          color: isSelected ? null : AppColors.surface,
+          color: isSelected ? AppColors.green : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? Colors.transparent : AppColors.border,
@@ -352,14 +339,7 @@ class EducationCard extends StatelessWidget {
               width: 80,
               height: 90,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.cyan.withValues(alpha: 0.12),
-                    AppColors.green.withValues(alpha: 0.12),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: AppColors.cyan.withValues(alpha: 0.1),
                 borderRadius: const BorderRadius.horizontal(
                   left: Radius.circular(16),
                 ),
@@ -545,12 +525,7 @@ class EmptyStateWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.textHint.withValues(alpha: 0.1),
-                    AppColors.textHint.withValues(alpha: 0.05),
-                  ],
-                ),
+                color: AppColors.textHint.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 56, color: AppColors.textHint),

@@ -275,7 +275,7 @@ class _SplashScreenState extends State<SplashScreen>
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF4CAF50), // Hijau
+                              color: Color(0xFF10B981), // Emerald Green
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -284,7 +284,7 @@ class _SplashScreenState extends State<SplashScreen>
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0CA9BA), // Biru/Cyan
+                              color: Color(0xFF0284C7), // Medical Blue
                               letterSpacing: 0.5,
                             ),
                           ),

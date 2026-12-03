@@ -60,7 +60,7 @@ class CartBadgeIcon extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             IconButton(
-              icon: Icon(Icons.shopping_cart_outlined, color: iconColor),
+              icon: Icon(Icons.shopping_cart_rounded, color: iconColor),
               tooltip: 'Keranjang Belanja',
               onPressed: onTap ?? () => Navigator.of(context).pushNamed(AppRoutes.cart),
             ),
@@ -140,7 +140,7 @@ class CartItemCard extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              gradient: AppColors.brandGradient,
+              color: AppColors.green,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(

@@ -10,6 +10,7 @@ import '../../services/medicine_service.dart';
 import '../../services/consultation_service.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/app_widgets.dart';
 import '../user/consultation_tab.dart';
 
 /// Dashboard Khusus Role APOTEKER
@@ -40,53 +41,31 @@ class _ApotekerDashboardScreenState extends State<ApotekerDashboardScreen> {
         index: _selectedIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (i) => setState(() => _selectedIndex = i),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: AppColors.cyan,
-          unselectedItemColor: AppColors.textSecondary,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
+      bottomNavigationBar: CurvedFooterBar(
+        selectedIndex: _selectedIndex,
+        onTap: (i) => setState(() => _selectedIndex = i),
+        items: const [
+          CurvedFooterItem(
+            icon: Icons.dashboard_rounded,
+            activeIcon: Icons.dashboard_rounded,
+            label: 'Dashboard',
           ),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_outlined),
-              activeIcon: Icon(Icons.dashboard_rounded),
-              label: 'Dashboard',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_ind_outlined),
-              activeIcon: Icon(Icons.assignment_ind_rounded),
-              label: 'Resep & Chat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.medication_outlined),
-              activeIcon: Icon(Icons.medication_rounded),
-              label: 'Pesanan & Stok',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person_rounded),
-              label: 'Profil',
-            ),
-          ],
-        ),
+          CurvedFooterItem(
+            icon: Icons.assignment_ind_rounded,
+            activeIcon: Icons.assignment_ind_rounded,
+            label: 'Resep & Chat',
+          ),
+          CurvedFooterItem(
+            icon: Icons.medication_rounded,
+            activeIcon: Icons.medication_rounded,
+            label: 'Pesanan & Stok',
+          ),
+          CurvedFooterItem(
+            icon: Icons.person_rounded,
+            activeIcon: Icons.person_rounded,
+            label: 'Profil',
+          ),
+        ],
       ),
     );
   }
@@ -155,11 +134,7 @@ class _ApotekerHomeTab extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0CA9BA), Color(0xFF4CAF50)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: const Color(0xFF10B981),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(

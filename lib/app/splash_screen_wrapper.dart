@@ -11,7 +11,7 @@ class SplashScreenWrapper extends StatelessWidget {
       backgroundColor: Colors.white,
       body: Center(
         child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0CA9BA)),
+          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
           strokeWidth: 3,
         ),
       ),
