@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/consultation.dart';
 
@@ -11,11 +12,31 @@ class ConsultationService extends ChangeNotifier {
   final List<PrescriptionRequest> _prescriptions = [];
   final List<ConsultationThread> _threads = [];
 
-  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  CollectionReference<Map<String, dynamic>> get _prescriptionsRef =>
-      _firestore.collection('prescriptions');
-  CollectionReference<Map<String, dynamic>> get _consultationsRef =>
-      _firestore.collection('consultations');
+  bool get _isFirebaseReady {
+    try {
+      return Firebase.apps.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  CollectionReference<Map<String, dynamic>>? get _prescriptionsRef {
+    if (!_isFirebaseReady) return null;
+    try {
+      return FirebaseFirestore.instance.collection('prescriptions');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  CollectionReference<Map<String, dynamic>>? get _consultationsRef {
+    if (!_isFirebaseReady) return null;
+    try {
+      return FirebaseFirestore.instance.collection('consultations');
+    } catch (_) {
+      return null;
+    }
+  }
 
   ConsultationService._internal() {
     _seedInitialData();
@@ -83,9 +104,20 @@ class ConsultationService extends ChangeNotifier {
   }
 
   Future<void> initFirestoreSync() async {
+    final presRef = _prescriptionsRef;
+    final chatRef = _consultationsRef;
+    if (presRef == null || chatRef == null) return;
+
     try {
-      final presSnap = await _prescriptionsRef.get();
-      if (presSnap.docs.isNotEmpty) {
+      final presSnap = await presRef.get();
+      if (presSnap.docs.isEmpty) {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final p in _prescriptions) {
+          batch.set(presRef.doc(p.id), p.toMap(), SetOptions(merge: true));
+        }
+        await batch.commit();
+        debugPrint('✅ Berhasil seeding ${_prescriptions.length} resep awal ke Firestore!');
+      } else {
         for (final doc in presSnap.docs) {
           final data = doc.data();
           data['id'] = doc.id;
@@ -100,8 +132,15 @@ class ConsultationService extends ChangeNotifier {
         _prescriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       }
 
-      final chatSnap = await _consultationsRef.get();
-      if (chatSnap.docs.isNotEmpty) {
+      final chatSnap = await chatRef.get();
+      if (chatSnap.docs.isEmpty) {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final t in _threads) {
+          batch.set(chatRef.doc(t.id), t.toMap(), SetOptions(merge: true));
+        }
+        await batch.commit();
+        debugPrint('✅ Berhasil seeding ${_threads.length} thread konsultasi awal ke Firestore!');
+      } else {
         for (final doc in chatSnap.docs) {
           final data = doc.data();
           data['id'] = doc.id;
@@ -163,10 +202,13 @@ class ConsultationService extends ChangeNotifier {
     _prescriptions.insert(0, req);
     notifyListeners();
 
-    try {
-      await _prescriptionsRef.doc(req.id).set(req.toMap());
-    } catch (e) {
-      debugPrint('Failed to save prescription to Firestore: $e');
+    final presRef = _prescriptionsRef;
+    if (presRef != null) {
+      try {
+        await presRef.doc(req.id).set(req.toMap());
+      } catch (e) {
+        debugPrint('Failed to save prescription to Firestore: $e');
+      }
     }
 
     return req;
@@ -189,10 +231,13 @@ class ConsultationService extends ChangeNotifier {
     item.validatedBy = pharmacistName;
     notifyListeners();
 
-    try {
-      await _prescriptionsRef.doc(id).set(item.toMap(), SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('Failed to update prescription in Firestore: $e');
+    final presRef = _prescriptionsRef;
+    if (presRef != null) {
+      try {
+        await presRef.doc(id).set(item.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Failed to update prescription in Firestore: $e');
+      }
     }
   }
 
@@ -202,13 +247,16 @@ class ConsultationService extends ChangeNotifier {
     _prescriptions[idx].isOrdered = true;
     notifyListeners();
 
-    try {
-      await _prescriptionsRef.doc(id).set(
-        {'isOrdered': true},
-        SetOptions(merge: true),
-      );
-    } catch (e) {
-      debugPrint('Failed to mark prescription ordered: $e');
+    final presRef = _prescriptionsRef;
+    if (presRef != null) {
+      try {
+        await presRef.doc(id).set(
+          {'isOrdered': true},
+          SetOptions(merge: true),
+        );
+      } catch (e) {
+        debugPrint('Failed to mark prescription ordered: $e');
+      }
     }
   }
 
@@ -258,10 +306,13 @@ class ConsultationService extends ChangeNotifier {
     _threads.insert(0, thread);
     notifyListeners();
 
-    try {
-      await _consultationsRef.doc(thread.id).set(thread.toMap());
-    } catch (e) {
-      debugPrint('Failed to save consultation thread: $e');
+    final chatRef = _consultationsRef;
+    if (chatRef != null) {
+      try {
+        await chatRef.doc(thread.id).set(thread.toMap());
+      } catch (e) {
+        debugPrint('Failed to save consultation thread: $e');
+      }
     }
 
     return thread;
@@ -297,12 +348,15 @@ class ConsultationService extends ChangeNotifier {
     _threads.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     notifyListeners();
 
-    try {
-      await _consultationsRef
-          .doc(threadId)
-          .set(thread.toMap(), SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('Failed to update consultation messages: $e');
+    final chatRef = _consultationsRef;
+    if (chatRef != null) {
+      try {
+        await chatRef
+            .doc(threadId)
+            .set(thread.toMap(), SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Failed to update consultation messages: $e');
+      }
     }
   }
 
@@ -312,13 +366,16 @@ class ConsultationService extends ChangeNotifier {
     _threads[idx].isResolved = resolved;
     notifyListeners();
 
-    try {
-      await _consultationsRef.doc(threadId).set(
-        {'isResolved': resolved},
-        SetOptions(merge: true),
-      );
-    } catch (e) {
-      debugPrint('Failed to update thread resolved state: $e');
+    final chatRef = _consultationsRef;
+    if (chatRef != null) {
+      try {
+        await chatRef.doc(threadId).set(
+          {'isResolved': resolved},
+          SetOptions(merge: true),
+        );
+      } catch (e) {
+        debugPrint('Failed to update thread resolved state: $e');
+      }
     }
   }
 }

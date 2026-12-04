@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
+import 'cart_service.dart';
 
 /// Hasil operasi autentikasi
 class AuthResult {
@@ -133,12 +134,19 @@ class AuthService extends ChangeNotifier {
     if (ref == null) return;
     try {
       final snap = await ref.get();
-      if (snap.docs.isEmpty) {
-        // Seed akun bawaan ke Firestore agar Admin bisa melihat & mengelola semuanya
-        for (final u in _users) {
+      final existingIds = snap.docs.map((d) => d.id).toSet();
+
+      // Pastikan akun bawaan 4 role selalu ada di Firestore agar Admin bisa melihat & mengelola semuanya
+      for (final u in _users) {
+        final uid = u['id'].toString();
+        final isBuiltIn = uid == 'dev-001' || uid.startsWith('staff-');
+        if (isBuiltIn && !existingIds.contains(uid)) {
           final safeMap = Map<String, dynamic>.from(u)..remove('password');
-          await ref.doc(u['id'].toString()).set(safeMap, SetOptions(merge: true));
+          await ref.doc(uid).set(safeMap, SetOptions(merge: true));
         }
+      }
+
+      if (snap.docs.isEmpty) {
         return;
       }
 
@@ -409,6 +417,7 @@ class AuthService extends ChangeNotifier {
       } catch (_) {}
 
       _currentUser = User.fromMap(localMap);
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -436,6 +445,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -486,6 +496,7 @@ class AuthService extends ChangeNotifier {
           );
           _currentUser = created;
           await _upsertLocalAndFirestoreUser(created);
+          CartService().setUserAndSync(created.id);
           return AuthResult(
             success: true,
             message: 'Akun berhasil dibuat. Selamat datang di ApoteKita!',
@@ -524,6 +535,7 @@ class AuthService extends ChangeNotifier {
     );
     await _upsertLocalAndFirestoreUser(newUser, password: password);
     _currentUser = newUser;
+    CartService().setUserAndSync(newUser.id);
 
     return AuthResult(
       success: true,
@@ -532,9 +544,56 @@ class AuthService extends ChangeNotifier {
     );
   }
 
-  // ─── Masuk dengan Google (Google Sign-In SDK 7.x) ──────────────────────────
+  // ─── Masuk dengan Google (Web Popup & Mobile Account Picker) ──────────────
   Future<AuthResult> signInWithGoogle() async {
     try {
+      final auth = _firebaseAuth;
+
+      // 1. Platform Web (Chrome/Edge di laptop mana pun):
+      // Gunakan Firebase Auth signInWithPopup + prompt: 'select_account'
+      // agar selalu menampilkan daftar email Google yang ada di browser laptop tersebut.
+      if (kIsWeb) {
+        if (auth == null) {
+          return const AuthResult(
+            success: false,
+            message: 'Firebase belum siap. Pastikan koneksi internet aktif.',
+          );
+        }
+
+        final googleProvider = fb_auth.GoogleAuthProvider()
+          ..addScope('email')
+          ..addScope('profile')
+          ..setCustomParameters({'prompt': 'select_account'});
+
+        final userCredential = await auth.signInWithPopup(googleProvider);
+        final fbUser = userCredential.user;
+        if (fbUser != null) {
+          _currentUser = await _resolveAndPersistFirebaseUser(
+            uid: fbUser.uid,
+            name: fbUser.displayName ??
+                fbUser.email?.split('@').first ??
+                'Pengguna Google',
+            email: fbUser.email ?? '',
+            phone: fbUser.phoneNumber ?? '',
+            photoUrl: fbUser.photoURL,
+          );
+          CartService().setUserAndSync(_currentUser!.id);
+          notifyListeners();
+
+          return AuthResult(
+            success: true,
+            message: 'Berhasil masuk dengan akun Google.',
+            user: _currentUser,
+          );
+        }
+
+        return const AuthResult(
+          success: false,
+          message: 'Masuk dengan Google dibatalkan.',
+        );
+      }
+
+      // 2. Platform Mobile (Android / iOS):
       if (serverClientId.isEmpty && !_isFirebaseReady) {
         await Future.delayed(const Duration(milliseconds: 700));
         _currentUser = const User(
@@ -553,12 +612,17 @@ class AuthService extends ChangeNotifier {
 
       await _ensureGoogleSignInInitialized();
 
+      // Hapus sesi cache GoogleSignIn agar dialog "Pilih akun" selalu muncul
+      // dengan daftar semua akun Google yang terpasang di perangkat.
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+
       final GoogleSignInAccount googleUser =
           await GoogleSignIn.instance.authenticate();
 
       final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
-      final auth = _firebaseAuth;
       if (auth != null && googleAuth.idToken != null) {
         final fb_auth.AuthCredential credential =
             fb_auth.GoogleAuthProvider.credential(
@@ -578,6 +642,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL ?? googleUser.photoUrl,
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
 
           return AuthResult(
@@ -595,6 +660,7 @@ class AuthService extends ChangeNotifier {
         phone: '',
         photoUrl: googleUser.photoUrl,
       );
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
 
       return AuthResult(
@@ -634,16 +700,23 @@ class AuthService extends ChangeNotifier {
     } on fb_auth.FirebaseAuthException catch (e) {
       debugPrint(
           'FirebaseAuthException (Google): code=${e.code}, message=${e.message}');
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request') {
+        return const AuthResult(
+          success: false,
+          message: 'Masuk dengan Google dibatalkan.',
+        );
+      }
       return AuthResult(
         success: false,
         message: _mapFirebaseAuthError(e.code, e.message),
       );
     } catch (e) {
       debugPrint('Google Sign-In Error: $e');
-      // Simulasi demo jika di lingkungan simulator atau browser web (Web tidak support native Google Auth SDK)
+      // Fallback demo hanya untuk desktop/simulator yang belum mendukung native Google SDK
       if (kDebugMode &&
-          (kIsWeb ||
-              e.toString().contains('PlatformException') ||
+          !kIsWeb &&
+          (e.toString().contains('PlatformException') ||
               e.toString().contains('UnsupportedError') ||
               e.toString().contains('UnimplementedError'))) {
         await Future.delayed(const Duration(milliseconds: 600));
@@ -653,6 +726,8 @@ class AuthService extends ChangeNotifier {
           email: 'google.user@example.com',
           phone: '081298765432',
         );
+        await _upsertLocalAndFirestoreUser(_currentUser!);
+        CartService().setUserAndSync(_currentUser!.id);
         notifyListeners();
         return AuthResult(
           success: true,
@@ -694,6 +769,7 @@ class AuthService extends ChangeNotifier {
                   phone: fbUser.phoneNumber ?? phoneNumber,
                 );
                 _currentUser = user;
+                CartService().setUserAndSync(user.id);
                 notifyListeners();
                 onAutoVerified(user);
               }
@@ -742,6 +818,7 @@ class AuthService extends ChangeNotifier {
             email: fbUser.email ?? '',
             phone: fbUser.phoneNumber ?? phoneNumber ?? '',
           );
+          CartService().setUserAndSync(_currentUser!.id);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -770,6 +847,8 @@ class AuthService extends ChangeNotifier {
         email: '',
         phone: phoneNumber ?? '081234567890',
       );
+      await _upsertLocalAndFirestoreUser(_currentUser!);
+      CartService().setUserAndSync(_currentUser!.id);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -823,6 +902,20 @@ class AuthService extends ChangeNotifier {
       );
     }
 
+    final fbUser = _firebaseAuth?.currentUser;
+    if (fbUser != null && fbUser.email == _currentUser!.email) {
+      try {
+        await fbUser.updatePassword(newPassword);
+      } on fb_auth.FirebaseAuthException catch (e) {
+        return AuthResult(
+          success: false,
+          message: _mapFirebaseAuthError(e.code, e.message),
+        );
+      } catch (e) {
+        debugPrint('Firebase updatePassword notice: $e');
+      }
+    }
+
     final userMap = _users.firstWhere(
       (u) =>
           u['email'].toString().toLowerCase() ==
@@ -831,14 +924,29 @@ class AuthService extends ChangeNotifier {
       orElse: () => {},
     );
 
-    if (userMap.isEmpty) {
+    if (userMap.isEmpty && fbUser == null) {
       return const AuthResult(
         success: false,
         message: 'Password lama tidak sesuai.',
       );
     }
 
-    userMap['password'] = newPassword;
+    if (userMap.isNotEmpty) {
+      userMap['password'] = newPassword;
+    }
+
+    final ref = _usersRef;
+    if (ref != null) {
+      try {
+        await ref.doc(_currentUser!.id).set(
+          {'password': newPassword},
+          SetOptions(merge: true),
+        );
+      } catch (e) {
+        debugPrint('Firestore update password notice: $e');
+      }
+    }
+
     return const AuthResult(
       success: true,
       message: 'Password berhasil diubah.',
@@ -867,6 +975,7 @@ class AuthService extends ChangeNotifier {
       role: role,
       allergies: allergies,
     );
+    CartService().setUserAndSync(_currentUser!.id);
 
     // Sinkronkan role dari Firestore di latar belakang jika ada pembaruan Admin
     _resolveAndPersistFirebaseUser(
@@ -893,6 +1002,7 @@ class AuthService extends ChangeNotifier {
       await _firebaseAuth?.signOut();
     } catch (_) {}
     _currentUser = null;
+    await CartService().setUserAndSync(null);
     notifyListeners();
   }
 
@@ -919,6 +1029,12 @@ class AuthService extends ChangeNotifier {
         return 'Nomor telepon tidak valid. Pastikan format nomor benar.';
       case 'session-expired':
         return 'Masa berlaku kode OTP telah habis. Silakan kirim ulang.';
+      case 'popup-blocked':
+        return 'Popup login Google diblokir browser. Izinkan popup untuk situs ini.';
+      case 'unauthorized-domain':
+        return 'Domain belum diizinkan di Firebase Authentication.';
+      case 'operation-not-allowed':
+        return 'Login Google belum diaktifkan di Firebase Console.';
       default:
         return originalMessage ?? 'Terjadi kesalahan autentikasi ($code).';
     }
