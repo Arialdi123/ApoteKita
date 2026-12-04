@@ -8,6 +8,7 @@ import '../../services/order_service.dart';
 import '../../services/medicine_service.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/app_widgets.dart';
 
 /// Dashboard Khusus Role PEGAWAI
 /// Fokus pada operasional harian apotek: kasir, verifikasi pembayaran,
@@ -38,53 +39,31 @@ class _PegawaiDashboardScreenState extends State<PegawaiDashboardScreen> {
         index: _selectedIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (i) => setState(() => _selectedIndex = i),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: const Color(0xFF7B61FF),
-          unselectedItemColor: AppColors.textSecondary,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
+      bottomNavigationBar: CurvedFooterBar(
+        selectedIndex: _selectedIndex,
+        onTap: (i) => setState(() => _selectedIndex = i),
+        items: const [
+          CurvedFooterItem(
+            icon: Icons.storefront_rounded,
+            activeIcon: Icons.storefront_rounded,
+            label: 'Operasional',
           ),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.storefront_outlined),
-              activeIcon: Icon(Icons.storefront_rounded),
-              label: 'Operasional',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.local_shipping_outlined),
-              activeIcon: Icon(Icons.local_shipping_rounded),
-              label: 'Pesanan',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2_outlined),
-              activeIcon: Icon(Icons.inventory_2_rounded),
-              label: 'Stok Gudang',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person_rounded),
-              label: 'Profil',
-            ),
-          ],
-        ),
+          CurvedFooterItem(
+            icon: Icons.local_shipping_rounded,
+            activeIcon: Icons.local_shipping_rounded,
+            label: 'Pesanan',
+          ),
+          CurvedFooterItem(
+            icon: Icons.inventory_2_rounded,
+            activeIcon: Icons.inventory_2_rounded,
+            label: 'Stok Gudang',
+          ),
+          CurvedFooterItem(
+            icon: Icons.person_rounded,
+            activeIcon: Icons.person_rounded,
+            label: 'Profil',
+          ),
+        ],
       ),
     );
   }
@@ -151,11 +130,7 @@ class _PegawaiOverviewTab extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7B61FF), Color(0xFF0CA9BA)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: const Color(0xFF10B981),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
