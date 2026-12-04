@@ -117,10 +117,12 @@ class CartService extends ChangeNotifier {
   List<CartItem> get items => List.unmodifiable(_items);
 
   /// Jumlah seluruh unit item di keranjang
-  int get totalItemCount => _items.fold(0, (sum, item) => sum + item.quantity);
+  int get totalItemCount =>
+      _items.fold(0, (totalCount, item) => totalCount + item.quantity);
 
   /// Subtotal harga semua item
-  int get subtotal => _items.fold(0, (sum, item) => sum + item.subtotal);
+  int get subtotal =>
+      _items.fold(0, (totalPrice, item) => totalPrice + item.subtotal);
 
   /// Cek apakah keranjang kosong
   bool get isEmpty => _items.isEmpty;
