@@ -12,6 +12,7 @@ import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/notification_bell_icon.dart';
+import '../../widgets/prescription_image_preview.dart';
 import '../user/consultation_tab.dart';
 
 /// Dashboard Khusus Role APOTEKER
@@ -436,6 +437,21 @@ class _ApotekerResepChatTab extends StatelessWidget {
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
+                  if (req.hasImage) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Foto Resep Dokter (ketuk untuk memperbesar):',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    const SizedBox(height: 8),
+                    PrescriptionImagePreview(
+                      imageUrl: req.imageUrl,
+                      imageBase64: req.imageBase64,
+                      height: 170,
+                      title: 'Resep ${req.id}',
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   const Text(
                     'Konfirmasi Obat yang Disetujui:',
@@ -635,6 +651,15 @@ class _ApotekerResepChatTab extends StatelessWidget {
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          if (req.hasImage) ...[
+                            const SizedBox(height: 10),
+                            PrescriptionImagePreview(
+                              imageUrl: req.imageUrl,
+                              imageBase64: req.imageBase64,
+                              height: 120,
+                              title: 'Resep ${req.id}',
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           Text(
                             'Obat: $medNames',

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/consultation.dart';
@@ -7,8 +9,10 @@ import '../../services/auth_service.dart';
 import '../../services/consultation_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/cart_service.dart';
+import '../../utils/prescription_image_helper.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/prescription_image_preview.dart';
 
 /// Tab Konsultasi & Resep Obat untuk Pengguna (terhubung langsung ke Dashboard Apoteker)
 class UserConsultationTab extends StatelessWidget {
@@ -300,6 +304,57 @@ class _UserPrescriptionSection extends StatelessWidget {
     final selectedMedIds = <String>{};
     final medicines = MedicineService().medicinesList;
     final formKey = GlobalKey<FormState>();
+    final picker = ImagePicker();
+
+    ProcessedPrescriptionImage? processedImage;
+    String? imageError;
+    bool isProcessingImage = false;
+    bool isSubmitting = false;
+
+    Future<void> pickPrescriptionImage(
+      ImageSource source,
+      StateSetter setModalState,
+    ) async {
+      if (isProcessingImage || isSubmitting) return;
+      setModalState(() {
+        isProcessingImage = true;
+        imageError = null;
+      });
+
+      try {
+        final picked = await picker.pickImage(
+          source: source,
+          maxWidth: PrescriptionImageHelper.maxDimensionPx.toDouble(),
+          maxHeight: PrescriptionImageHelper.maxDimensionPx.toDouble(),
+          imageQuality: PrescriptionImageHelper.jpegQuality,
+        );
+        if (picked == null) {
+          setModalState(() => isProcessingImage = false);
+          return;
+        }
+
+        final rawBytes = await picked.readAsBytes();
+        final result = PrescriptionImageHelper.processRawBytes(rawBytes);
+
+        setModalState(() {
+          processedImage = result;
+          imageError = null;
+          isProcessingImage = false;
+        });
+      } on PrescriptionImageValidationException catch (e) {
+        setModalState(() {
+          processedImage = null;
+          imageError = e.message;
+          isProcessingImage = false;
+        });
+      } catch (e) {
+        setModalState(() {
+          processedImage = null;
+          imageError = 'Gagal memuat gambar: $e';
+          isProcessingImage = false;
+        });
+      }
+    }
 
     showModalBottomSheet(
       context: context,
@@ -312,7 +367,7 @@ class _UserPrescriptionSection extends StatelessWidget {
           ),
           child: Container(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
             ),
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
@@ -343,6 +398,147 @@ class _UserPrescriptionSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
+
+                    // ── Foto Resep Dokter ──────────────────────────────────
+                    const Text(
+                      'Foto Resep Dokter (Opsional, maks 500 KB):',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (isProcessingImage)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Column(
+                          children: [
+                            CircularProgressIndicator(color: AppColors.cyan),
+                            SizedBox(height: 10),
+                            Text(
+                              'Mengompres & memvalidasi foto resep...',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (processedImage != null) ...[
+                      PrescriptionImagePreview(
+                        memoryBytes: processedImage!.bytes,
+                        height: 150,
+                        title: 'Preview Resep',
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${processedImage!.width}x${processedImage!.height}px • ${processedImage!.compressedSizeKb.toStringAsFixed(0)} KB (base64: ${processedImage!.base64SizeKb.toStringAsFixed(0)} KB)',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => setModalState(() {
+                                      processedImage = null;
+                                      imageError = null;
+                                    }),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.error,
+                            ),
+                            label: const Text(
+                              'Hapus',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          if (!kIsWeb) ...[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => pickPrescriptionImage(
+                                  ImageSource.camera,
+                                  setModalState,
+                                ),
+                                icon: const Icon(Icons.camera_alt_outlined,
+                                    size: 18),
+                                label: const Text('Kamera'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => pickPrescriptionImage(
+                                ImageSource.gallery,
+                                setModalState,
+                              ),
+                              icon: Icon(
+                                kIsWeb
+                                    ? Icons.upload_file_rounded
+                                    : Icons.photo_library_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                kIsWeb ? 'Pilih File Resep' : 'Galeri',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (imageError != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline_rounded,
+                                color: AppColors.error, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                imageError!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: doctorCtrl,
                       decoration: const InputDecoration(
@@ -421,33 +617,58 @@ class _UserPrescriptionSection extends StatelessWidget {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: () async {
-                          if (!formKey.currentState!.validate()) return;
-                          if (selectedMedIds.isEmpty) {
-                            AppFeedback.showError(
-                              context,
-                              'Pilih minimal 1 obat yang diajukan pada resep.',
-                            );
-                            return;
-                          }
-                          final user = AuthService().currentUser;
-                          await ConsultationService().submitPrescription(
-                            userId: user?.id ?? 'dev-001',
-                            userName: user?.name ?? 'Pengguna',
-                            doctorName: doctorCtrl.text,
-                            clinicName: clinicCtrl.text,
-                            notes: notesCtrl.text,
-                            requestedMedicineIds: selectedMedIds.toList(),
-                          );
-                          if (!ctx.mounted) return;
-                          Navigator.of(ctx).pop();
-                          AppFeedback.showSuccess(
-                            context,
-                            'Resep berhasil dikirim! Menunggu validasi Apoteker.',
-                          );
-                        },
-                        icon: const Icon(Icons.upload_file_rounded, size: 18),
-                        label: const Text('Kirim Resep ke Apoteker'),
+                        onPressed: (isSubmitting || isProcessingImage)
+                            ? null
+                            : () async {
+                                if (!formKey.currentState!.validate()) return;
+                                if (selectedMedIds.isEmpty) {
+                                  AppFeedback.showError(
+                                    context,
+                                    'Pilih minimal 1 obat yang diajukan pada resep.',
+                                  );
+                                  return;
+                                }
+                                setModalState(() => isSubmitting = true);
+                                try {
+                                  final user = AuthService().currentUser;
+                                  await ConsultationService()
+                                      .submitPrescription(
+                                    userId: user?.id ?? 'dev-001',
+                                    userName: user?.name ?? 'Pengguna',
+                                    doctorName: doctorCtrl.text,
+                                    clinicName: clinicCtrl.text,
+                                    notes: notesCtrl.text,
+                                    requestedMedicineIds:
+                                        selectedMedIds.toList(),
+                                    imageBase64: processedImage?.base64Data,
+                                  );
+                                  if (!ctx.mounted) return;
+                                  Navigator.of(ctx).pop();
+                                  AppFeedback.showSuccess(
+                                    context,
+                                    'Resep berhasil dikirim! Menunggu validasi Apoteker.',
+                                  );
+                                } finally {
+                                  if (ctx.mounted) {
+                                    setModalState(() => isSubmitting = false);
+                                  }
+                                }
+                              },
+                        icon: isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.upload_file_rounded, size: 18),
+                        label: Text(
+                          isSubmitting
+                              ? 'Mengirim Resep...'
+                              : 'Kirim Resep ke Apoteker',
+                        ),
                       ),
                     ),
                   ],
@@ -603,6 +824,15 @@ class _UserPrescriptionSection extends StatelessWidget {
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          if (req.hasImage) ...[
+                            const SizedBox(height: 10),
+                            PrescriptionImagePreview(
+                              imageUrl: req.imageUrl,
+                              imageBase64: req.imageBase64,
+                              height: 130,
+                              title: 'Foto Resep ${req.id}',
+                            ),
+                          ],
                           if (medNames.isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Text(
