@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:apotek_kita/data/education_data.dart';
 import 'package:apotek_kita/data/interaction_data.dart';
 import 'package:apotek_kita/main.dart';
@@ -30,8 +32,10 @@ import 'package:apotek_kita/services/notification_service.dart';
 import 'package:apotek_kita/services/order_service.dart';
 import 'package:apotek_kita/services/receipt_pdf_service.dart';
 import 'package:apotek_kita/utils/allergy_checker.dart';
+import 'package:apotek_kita/utils/prescription_image_helper.dart';
 import 'package:apotek_kita/widgets/notification_bell_icon.dart';
 import 'package:apotek_kita/widgets/order_widgets.dart';
+import 'package:apotek_kita/widgets/prescription_image_preview.dart';
 
 void main() {
   testWidgets('ApoteKitaApp renders LoginScreen when logged out',
@@ -1103,6 +1107,132 @@ void main() {
       expect(notifService.unreadCount, 0);
       expect(find.byType(OrderDetailScreen), findsOneWidget);
       expect(find.text(targetOrder.id), findsWidgets);
+
+      await tester.runAsync(() => auth.logout());
+    });
+  });
+
+  group('Prescription Photo Upload, Compression & Zoom Preview', () {
+    test(
+        'PrescriptionImageHelper resizes to <=800px, compresses to JPEG base64 <500KB, and rejects oversized files',
+        () {
+      // Buat gambar PNG 1600x1200 sebagai simulasi foto kamera besar
+      final largeImg = img.Image(width: 1600, height: 1200);
+      img.fill(largeImg, color: img.ColorRgb8(245, 250, 248));
+      final rawPng = Uint8List.fromList(img.encodePng(largeImg));
+
+      final processed = PrescriptionImageHelper.processRawBytes(rawPng);
+      expect(processed.width, 800);
+      expect(processed.height, 600);
+      expect(processed.base64Data.length,
+          lessThan(PrescriptionImageHelper.maxFirestorePayloadBytes));
+      expect(
+        PrescriptionImageHelper.tryDecodeBase64(processed.base64Data),
+        isNotNull,
+      );
+
+      // Simulasi file input terlalu besar ditolak dengan pesan jelas
+      final oversizedBytes = Uint8List(1024);
+      expect(
+        () => PrescriptionImageHelper.processRawBytes(
+          oversizedBytes,
+          maxRawBytes: 512,
+        ),
+        throwsA(
+          predicate<PrescriptionImageValidationException>(
+            (e) => e.message.contains('terlalu besar'),
+          ),
+        ),
+      );
+
+      // Simulasi hasil kompresi melebihi batas payload Firestore ditolak
+      expect(
+        () => PrescriptionImageHelper.processRawBytes(
+          rawPng,
+          maxPayloadBytes: 100,
+        ),
+        throwsA(
+          predicate<PrescriptionImageValidationException>(
+            (e) => e.message.contains('melebihi batas'),
+          ),
+        ),
+      );
+
+      // Round-trip model PrescriptionRequest dengan imageBase64
+      final req = PrescriptionRequest(
+        id: 'RSP-IMG-01',
+        userId: 'dev-001',
+        userName: 'User Test',
+        doctorName: 'dr. Budi',
+        clinicName: 'Klinik Sehat',
+        notes: 'Resep dengan foto',
+        requestedMedicineIds: const ['med-001'],
+        createdAt: DateTime(2026, 12, 9),
+        imageBase64: processed.base64Data,
+      );
+      expect(req.hasImage, isTrue);
+      final roundTrip = PrescriptionRequest.fromMap(req.toMap());
+      expect(roundTrip.imageBase64, processed.base64Data);
+      expect(roundTrip.hasImage, isTrue);
+    });
+
+    testWidgets(
+        'Prescription photo submitted by user renders and zooms in apoteker preview',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final consultService = ConsultationService();
+
+      // Buat foto kecil terkompresi
+      final sampleImg = img.Image(width: 400, height: 300);
+      img.fill(sampleImg, color: img.ColorRgb8(230, 245, 240));
+      final processed = PrescriptionImageHelper.processRawBytes(
+        Uint8List.fromList(img.encodePng(sampleImg)),
+      );
+
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        await consultService.submitPrescription(
+          userId: 'dev-001',
+          userName: 'User ApoteKita',
+          doctorName: 'dr. Foto Test',
+          clinicName: 'Klinik Test',
+          notes: 'Ada foto resep',
+          requestedMedicineIds: const ['med-001'],
+          imageBase64: processed.base64Data,
+        );
+        await auth.logout();
+        await auth.login(email: 'apoteker@apotekkita.com', password: '123456');
+      });
+
+      final reqWithPhoto = consultService.prescriptions
+          .firstWhere((p) => p.doctorName == 'dr. Foto Test');
+      expect(reqWithPhoto.imageBase64, processed.base64Data);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PrescriptionImagePreview(
+              imageBase64: reqWithPhoto.imageBase64,
+              title: 'Resep ${reqWithPhoto.id}',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Perbesar Foto'), findsOneWidget);
+
+      // Ketuk foto -> buka viewer zoomable (InteractiveViewer)
+      await tester.tap(find.text('Perbesar Foto'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
 
       await tester.runAsync(() => auth.logout());
     });

@@ -332,6 +332,8 @@ class ConsultationService extends ChangeNotifier {
     required String clinicName,
     required String notes,
     required List<String> requestedMedicineIds,
+    String? imageUrl,
+    String? imageBase64,
   }) async {
     final now = DateTime.now();
     final id =
@@ -348,6 +350,8 @@ class ConsultationService extends ChangeNotifier {
       approvedMedicineIds: List<String>.from(requestedMedicineIds),
       status: PrescriptionStatus.pending,
       createdAt: now,
+      imageUrl: imageUrl,
+      imageBase64: imageBase64,
     );
 
     _offlinePrescriptions.removeWhere((p) => p.id == req.id);

@@ -56,6 +56,8 @@ class PrescriptionRequest {
   PrescriptionStatus status;
   final DateTime createdAt;
   bool isOrdered;
+  final String? imageUrl;
+  final String? imageBase64;
 
   PrescriptionRequest({
     required this.id,
@@ -71,7 +73,13 @@ class PrescriptionRequest {
     this.status = PrescriptionStatus.pending,
     required this.createdAt,
     this.isOrdered = false,
+    this.imageUrl,
+    this.imageBase64,
   }) : approvedMedicineIds = approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
+
+  bool get hasImage =>
+      (imageUrl != null && imageUrl!.isNotEmpty) ||
+      (imageBase64 != null && imageBase64!.isNotEmpty);
 
   Map<String, dynamic> toMap() {
     return {
@@ -88,6 +96,9 @@ class PrescriptionRequest {
       'status': status.name,
       'createdAt': createdAt.toIso8601String(),
       'isOrdered': isOrdered,
+      if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
+      if (imageBase64 != null && imageBase64!.isNotEmpty)
+        'imageBase64': imageBase64,
     };
   }
 
@@ -111,6 +122,8 @@ class PrescriptionRequest {
           ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
       isOrdered: map['isOrdered'] == true,
+      imageUrl: map['imageUrl']?.toString(),
+      imageBase64: map['imageBase64']?.toString(),
     );
   }
 }
