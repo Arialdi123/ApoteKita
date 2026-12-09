@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/medicine.dart';
+import '../../services/auth_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/cart_service.dart';
+import '../../utils/allergy_checker.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman detail informasi obat.
@@ -205,6 +207,71 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                 children: [
                   // ── Header info ──────────────────────────────────────────
                   _buildHeader(),
+
+                  // ── Peringatan Alergi Otomatis ───────────────────────────
+                  ListenableBuilder(
+                    listenable: AuthService(),
+                    builder: (context, _) {
+                      final allergies =
+                          AuthService().currentUser?.allergies ?? const [];
+                      final matches =
+                          AllergyChecker.findMatchingAllergensForMedicine(
+                        _medicine!,
+                        allergies,
+                      );
+                      if (matches.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 16),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.6),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              color: AppColors.error,
+                              size: 24,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Peringatan Alergi',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.error,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Obat ini mengandung/terkait alergen Anda: ${matches.join(', ')}. Konsultasikan dengan apoteker sebelum mengonsumsi.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.error,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
 
                   const SizedBox(height: 20),
 

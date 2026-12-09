@@ -7,12 +7,16 @@ import 'package:apotek_kita/models/medicine.dart';
 import 'package:apotek_kita/models/order.dart';
 import 'package:apotek_kita/models/user.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
+import 'package:apotek_kita/screens/user/cart_screen.dart';
+import 'package:apotek_kita/screens/user/checkout_screen.dart';
+import 'package:apotek_kita/screens/user/medicine_detail_screen.dart';
 import 'package:apotek_kita/screens/user/orders_screen.dart';
 import 'package:apotek_kita/services/auth_service.dart';
 import 'package:apotek_kita/services/cart_service.dart';
 import 'package:apotek_kita/services/consultation_service.dart';
 import 'package:apotek_kita/services/medicine_service.dart';
 import 'package:apotek_kita/services/order_service.dart';
+import 'package:apotek_kita/utils/allergy_checker.dart';
 
 void main() {
   testWidgets('ApoteKitaApp renders LoginScreen when logged out',
@@ -486,6 +490,149 @@ void main() {
         expect(consult.threads.length, initialThreadsCount);
         await auth.logout();
       }
+    });
+  });
+
+  group('AllergyChecker & Automatic Allergy Warnings', () {
+    test('AllergyChecker matches case-insensitively across multiple allergens',
+        () {
+      final medicineService = MedicineService();
+      final paracetamol = medicineService.getMedicineByIdSync('med-001')!;
+      final decolgen = medicineService.getMedicineByIdSync('med-005')!;
+      final amoxicillin = medicineService.getMedicineByIdSync('med-014')!;
+      final vitaminC = medicineService.getMedicineByIdSync('med-002')!;
+
+      // User alergi paracetamol & penisilin (case-insensitive)
+      final allergies = ['PARACETAMOL', 'penisilin'];
+
+      expect(
+        AllergyChecker.findMatchingAllergensForMedicine(
+            paracetamol, allergies),
+        ['PARACETAMOL'],
+      );
+      expect(
+        AllergyChecker.findMatchingAllergensForMedicine(decolgen, allergies),
+        ['PARACETAMOL'],
+      );
+      expect(
+        AllergyChecker.findMatchingAllergensForMedicine(amoxicillin, allergies),
+        ['penisilin'],
+      );
+      expect(
+        AllergyChecker.findMatchingAllergensForMedicine(vitaminC, allergies),
+        isEmpty,
+      );
+
+      // User tanpa alergi tidak mendapat kecocokan
+      expect(
+        AllergyChecker.findMatchingAllergensForMedicine(
+            paracetamol, const ['', '  ']),
+        isEmpty,
+      );
+
+      // Cek keranjang dengan lookup Medicine
+      final cartMatches = AllergyChecker.checkCart(
+        [
+          CartItem.fromMedicine(decolgen, quantity: 1),
+          CartItem.fromMedicine(amoxicillin, quantity: 1),
+          CartItem.fromMedicine(vitaminC, quantity: 1),
+        ],
+        allergies,
+        medicineLookup: medicineService.getMedicineByIdSync,
+      );
+      expect(cartMatches.length, 2);
+      expect(
+        AllergyChecker.uniqueMatchedAllergens(cartMatches),
+        ['PARACETAMOL', 'penisilin'],
+      );
+    });
+
+    testWidgets(
+        'MedicineDetailScreen shows allergy banner only when medicine matches user allergies',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        await auth.updateCurrentUserAllergies(['paracetamol']);
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MedicineDetailScreen(medicineId: 'med-001'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Peringatan Alergi'), findsOneWidget);
+      expect(find.textContaining('paracetamol'), findsWidgets);
+
+      // Hapus alergi -> banner hilang
+      await tester.runAsync(() => auth.updateCurrentUserAllergies(const []));
+      await tester.pump();
+      expect(find.text('Peringatan Alergi'), findsNothing);
+
+      await tester.runAsync(() => auth.logout());
+    });
+
+    testWidgets(
+        'CartScreen highlights allergenic items and CheckoutScreen asks confirmation',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final cart = CartService();
+      final medService = MedicineService();
+      final decolgen = medService.getMedicineByIdSync('med-005')!;
+
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        await auth.updateCurrentUserAllergies(['paracetamol']);
+        cart.clearCart();
+        cart.addToCart(decolgen);
+      });
+
+      // 1. Cek CartScreen menampilkan peringatan alergi
+      await tester.pumpWidget(
+        const MaterialApp(home: CartScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
+      expect(find.text('Alergi: paracetamol'), findsOneWidget);
+
+      // 2. Cek CheckoutScreen memunculkan dialog konfirmasi
+      await tester.pumpWidget(
+        const MaterialApp(home: CheckoutScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Konfirmasi Pesanan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Anda tercatat alergi terhadap paracetamol. Tetap lanjut?'),
+        findsOneWidget,
+      );
+
+      // Tutup dialog
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      // 3. Tanpa alergi -> tidak muncul dialog alergi
+      await tester.runAsync(() => auth.updateCurrentUserAllergies(const []));
+      await tester.pump();
+
+      await tester.tap(find.text('Konfirmasi Pesanan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Anda tercatat alergi terhadap'),
+        findsNothing,
+      );
+
+      await tester.runAsync(() async {
+        cart.clearCart();
+        await auth.logout();
+      });
     });
   });
 }

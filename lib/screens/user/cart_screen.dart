@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/cart_service.dart';
+import '../../services/medicine_service.dart';
+import '../../utils/allergy_checker.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman Keranjang Belanja
@@ -39,14 +42,58 @@ class CartScreen extends StatelessWidget {
         ],
       ),
       body: ListenableBuilder(
-        listenable: cartService,
+        listenable: Listenable.merge([cartService, AuthService()]),
         builder: (context, _) {
           if (cartService.isEmpty) {
             return _buildEmptyCart(context);
           }
 
+          final allergies = AuthService().currentUser?.allergies ?? const [];
+          final medicineService = MedicineService();
+          final allergyMatches = AllergyChecker.checkCart(
+            cartService.items,
+            allergies,
+            medicineLookup: medicineService.getMedicineByIdSync,
+          );
+          final matchedAllergens =
+              AllergyChecker.uniqueMatchedAllergens(allergyMatches);
+
           return Column(
             children: [
+              if (matchedAllergens.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Ada item yang berpotensi memicu alergi (${matchedAllergens.join(', ')}).',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
               // ── List Item Keranjang ──────────────────────────────────────
               Expanded(
                 child: ListView.builder(
@@ -54,8 +101,16 @@ class CartScreen extends StatelessWidget {
                   itemCount: cartService.items.length,
                   itemBuilder: (context, index) {
                     final item = cartService.items[index];
+                    final itemMatches =
+                        AllergyChecker.findMatchingAllergensForCartItem(
+                      item,
+                      allergies,
+                      medicine:
+                          medicineService.getMedicineByIdSync(item.medicineId),
+                    );
                     return CartItemCard(
                       item: item,
+                      matchedAllergens: itemMatches,
                       onQuantityChanged: (newQty) {
                         final res = cartService.updateQuantity(item.medicineId, newQty);
                         if (!res.success) {
