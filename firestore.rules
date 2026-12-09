@@ -226,5 +226,16 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
+
+    // ─── 10. Koleksi staff_recipients (UID & role non-PII untuk notifikasi stok) ─
+    match /staff_recipients/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isOwner(uid) &&
+        getRole() in ['admin', 'pegawai'] &&
+        request.resource.data.role in ['admin', 'pegawai']
+      );
+      allow delete: if isAdmin() || isOwner(uid);
+    }
   }
 }

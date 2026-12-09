@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
+import 'article_service.dart';
 import 'cart_service.dart';
 import 'consultation_service.dart';
+import 'interaction_service.dart';
+import 'medicine_service.dart';
 import 'notification_service.dart';
 import 'order_service.dart';
 
@@ -55,6 +59,33 @@ class AuthService extends ChangeNotifier {
           user.role == UserRole.apoteker || user.role == UserRole.admin,
     );
     NotificationService().setUserSession(user.id);
+    unawaited(_syncStaffRecipientDoc(user.id, user.role));
+
+    if (user.role == UserRole.admin) {
+      unawaited(MedicineService().seedIfEmpty());
+      unawaited(ArticleService().seedIfEmpty());
+      unawaited(InteractionService().seedIfEmpty());
+    }
+  }
+
+  /// Menjaga direktori UID non-PII `staff_recipients` agar user biasa yang checkout
+  /// dapat mengirim notifikasi stok menipis ke Admin/Pegawai tanpa membaca koleksi `users`.
+  Future<void> _syncStaffRecipientDoc(String userId, UserRole role) async {
+    if (!_isFirebaseReady || userId.isEmpty) return;
+    try {
+      final docRef =
+          FirebaseFirestore.instance.collection('staff_recipients').doc(userId);
+      if (role == UserRole.admin || role == UserRole.pegawai) {
+        await docRef.set(
+          {'uid': userId, 'role': role.name},
+          SetOptions(merge: true),
+        );
+      } else {
+        await docRef.delete();
+      }
+    } catch (e) {
+      debugPrint('staff_recipients sync notice: $e');
+    }
   }
 
   // ─── State ─────────────────────────────────────────────────────────────────
@@ -346,6 +377,7 @@ class AuthService extends ChangeNotifier {
         debugPrint('Failed to update user role in Firestore: $e');
       }
     }
+    unawaited(_syncStaffRecipientDoc(userId, newRole));
   }
 
   Future<AuthResult> addManagedUser({
@@ -386,6 +418,7 @@ class AuthService extends ChangeNotifier {
         );
       } catch (_) {}
     }
+    unawaited(_syncStaffRecipientDoc(id, role));
 
     return AuthResult(
       success: true,
@@ -409,6 +442,7 @@ class AuthService extends ChangeNotifier {
         debugPrint('Failed to delete user from Firestore: $e');
       }
     }
+    unawaited(_syncStaffRecipientDoc(userId, UserRole.user));
     return true;
   }
 

@@ -86,6 +86,14 @@ class PrescriptionImageHelper {
       }
     }
 
+    // Flatten alpha channel (mis. PNG transparan) ke latar putih sebelum encode JPEG
+    // agar background foto resep tidak berubah menjadi hitam pekat.
+    if (resized.hasAlpha) {
+      final whiteBg = img.Image(width: resized.width, height: resized.height);
+      img.fill(whiteBg, color: img.ColorRgb8(255, 255, 255));
+      resized = img.compositeImage(whiteBg, resized);
+    }
+
     final compressed = Uint8List.fromList(
       img.encodeJpg(resized, quality: jpegQuality),
     );

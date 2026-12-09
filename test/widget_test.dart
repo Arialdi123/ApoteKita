@@ -14,8 +14,11 @@ import 'package:apotek_kita/models/order.dart';
 import 'package:apotek_kita/models/user.dart';
 import 'package:apotek_kita/app/routes.dart';
 import 'package:apotek_kita/screens/admin/admin_content_tab.dart';
+import 'package:apotek_kita/screens/admin/admin_dashboard_screen.dart';
+import 'package:apotek_kita/screens/apoteker/apoteker_dashboard_screen.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
 import 'package:apotek_kita/screens/notifications/notifications_screen.dart';
+import 'package:apotek_kita/screens/pegawai/pegawai_dashboard_screen.dart';
 import 'package:apotek_kita/screens/user/cart_screen.dart';
 import 'package:apotek_kita/screens/user/checkout_screen.dart';
 import 'package:apotek_kita/screens/user/education_screen.dart';
@@ -1234,6 +1237,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsNothing);
 
+      await tester.runAsync(() => auth.logout());
+    });
+  });
+
+  group('Trial & Error Regression & Narrow Viewport Stress Tests', () {
+    test('Transparent PNG flattens to white background and PDF text sanitizes Unicode',
+        () {
+      // 1. PNG transparan (alpha 0) tidak boleh menjadi hitam saat dikompres ke JPEG
+      final transparentPng =
+          img.Image(width: 200, height: 200, numChannels: 4);
+      img.fill(transparentPng, color: img.ColorRgba8(0, 0, 0, 0));
+      final processed = PrescriptionImageHelper.processRawBytes(
+        Uint8List.fromList(img.encodePng(transparentPng)),
+      );
+      final decodedJpg = img.decodeJpg(processed.bytes)!;
+      final centerPixel = decodedJpg.getPixel(100, 100);
+      expect(centerPixel.r.toInt(), greaterThan(240));
+      expect(centerPixel.g.toInt(), greaterThan(240));
+      expect(centerPixel.b.toInt(), greaterThan(240));
+
+      // 2. Sanitasi karakter non-ASCII untuk PDF Helvetica
+      expect(
+        ReceiptPdfService.sanitizePdfText('Dosis 1\u20132 tablet \u2022 pagi'),
+        'Dosis 1-2 tablet - pagi',
+      );
+    });
+
+    testWidgets(
+        'Staff dashboards render cleanly at 360x640 narrow mobile viewport across all tabs',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // 1. Admin Dashboard (Laporan -> Transaksi -> Konten)
+      await tester.runAsync(
+        () => auth.login(email: 'admin@apotekkita.com', password: '123456'),
+      );
+      await tester.pumpWidget(const MaterialApp(home: AdminDashboardScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationBellIcon), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Transaksi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unduh Struk'), findsWidgets);
+
+      await tester.tap(find.bySemanticsLabel('Konten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Artikel Edukasi'), findsOneWidget);
+      expect(find.text('Interaksi Obat'), findsOneWidget);
+      await tester.runAsync(() => auth.logout());
+
+      // 2. Pegawai Dashboard (Beranda -> Pesanan)
+      await tester.runAsync(
+        () => auth.login(email: 'pegawai@apotekkita.com', password: '123456'),
+      );
+      await tester.pumpWidget(const MaterialApp(home: PegawaiDashboardScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationBellIcon), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Pesanan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unduh Struk'), findsWidgets);
+      await tester.runAsync(() => auth.logout());
+
+      // 3. Apoteker Dashboard (Beranda -> Resep & Chat -> Pesanan & Stok)
+      await tester.runAsync(
+        () => auth.login(email: 'apoteker@apotekkita.com', password: '123456'),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: ApotekerDashboardScreen()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationBellIcon), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Resep & Chat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Periksa & Validasi Resep'), findsWidgets);
+
+      await tester.tap(find.bySemanticsLabel('Pesanan & Stok'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unduh Struk'), findsWidgets);
       await tester.runAsync(() => auth.logout());
     });
   });

@@ -245,12 +245,14 @@ class _ApotekerHomeTab extends StatelessWidget {
                             size: 20,
                           ),
                           SizedBox(width: 8),
-                          Text(
-                            'Ringkasan Keuangan Apotek',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+                          Expanded(
+                            child: Text(
+                              'Ringkasan Keuangan Apotek',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
                         ],
@@ -329,38 +331,41 @@ class _ApotekerHomeTab extends StatelessWidget {
                   )
                 else
                   ...consultService.prescriptions.take(3).map(
-                        (p) => Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          decoration: BoxDecoration(
+                        (p) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: ListTile(
-                            title: Text(
-                              '${p.userName} • ${p.doctorName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: const BorderSide(color: AppColors.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              title: Text(
+                                '${p.userName} • ${p.doctorName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
                               ),
-                            ),
-                            subtitle: Text(
-                              p.notes,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: Text(
-                              p.status.label,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: p.status.color,
+                              subtitle: Text(
+                                p.notes,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
                               ),
+                              trailing: Text(
+                                p.status.label,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.status.color,
+                                ),
+                              ),
+                              onTap: () => onSwitchTab(1),
                             ),
-                            onTap: () => onSwitchTab(1),
                           ),
                         ),
                       ),
