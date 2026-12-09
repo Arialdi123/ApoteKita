@@ -122,17 +122,26 @@ class OrderService extends ChangeNotifier {
       return;
     }
 
+    // Isi fallback offline sementara menunggu snapshot pertama dari Firestore
+    if (isStaff) {
+      _orders.addAll(_offlineStore);
+      _sortOrdersDesc(_orders);
+    } else {
+      _userOrders.addAll(_offlineStore.where((o) => o.userId == userId));
+      _sortOrdersDesc(_userOrders);
+    }
     notifyListeners();
-    await initFirestoreSync(userId: isStaff ? null : userId, isStaff: isStaff);
-    if (epoch != _sessionEpoch) return;
 
-    // Dengarkan perubahan real-time sesuai hak akses role
+    // Dengarkan perubahan real-time sesuai hak akses role via .snapshots()
     final Query<Map<String, dynamic>> streamQuery =
         isStaff ? ref : ref.where('userId', isEqualTo: userId);
 
     _ordersSub = streamQuery.snapshots().listen(
       (snapshot) {
         if (epoch != _sessionEpoch) return;
+        if (snapshot.docs.isEmpty && isStaff) {
+          unawaited(seedIfEmpty());
+        }
         final remote = snapshot.docs.map((doc) {
           final data = doc.data();
           data['id'] = doc.id;
@@ -155,6 +164,16 @@ class OrderService extends ChangeNotifier {
         debugPrint('OrderService realtime listener notice: $e');
       },
     );
+  }
+
+  @override
+  void dispose() {
+    final oldSub = _ordersSub;
+    _ordersSub = null;
+    if (oldSub != null) {
+      unawaited(oldSub.cancel());
+    }
+    super.dispose();
   }
 
   /// Membersihkan seluruh state pesanan di memori (dipakai saat logout).
@@ -233,58 +252,24 @@ class OrderService extends ChangeNotifier {
     }
   }
 
-  /// Sinkronkan pesanan dari Cloud Firestore.
-  /// Role staf (`apoteker`, `pegawai`, `admin`) menarik semua pesanan;
-  /// role `user` hanya menarik pesanan miliknya sendiri.
+  /// Sinkronkan pesanan dari Cloud Firestore (memastikan listener `.snapshots()` aktif).
   Future<void> initFirestoreSync({String? userId, bool? isStaff}) async {
     final ref = _ordersRef;
     if (ref == null) return;
 
     final effectiveStaff = isStaff ?? _isStaffSession;
-    final effectiveUserId = effectiveStaff ? null : resolveCurrentUserId(userId);
+    final effectiveUserId =
+        effectiveStaff ? (_activeUserId ?? 'staff') : resolveCurrentUserId(userId);
 
-    if (!effectiveStaff && (effectiveUserId == null || effectiveUserId.isEmpty)) {
+    if (effectiveUserId == null || effectiveUserId.isEmpty) {
       await seedIfEmpty();
       return;
     }
 
-    try {
-      Query<Map<String, dynamic>> query = ref;
-      if (!effectiveStaff && effectiveUserId != null) {
-        query = query.where('userId', isEqualTo: effectiveUserId);
-      }
-
-      final snapshot = await query.get();
-      if (snapshot.docs.isEmpty && effectiveStaff) {
-        await seedIfEmpty();
-        _orders
-          ..clear()
-          ..addAll(initialDummyOrders);
-        _sortOrdersDesc(_orders);
-        notifyListeners();
-        return;
-      }
-
-      final firestoreOrders = snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return Order.fromMap(data);
-      }).toList();
-      _sortOrdersDesc(firestoreOrders);
-
-      if (effectiveStaff) {
-        _orders
-          ..clear()
-          ..addAll(firestoreOrders);
-      } else {
-        _userOrders
-          ..clear()
-          ..addAll(firestoreOrders);
-      }
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Firestore initFirestoreSync notice: $e');
-    }
+    await setUserSession(
+      userId: effectiveUserId,
+      isStaff: effectiveStaff,
+    );
   }
 
   void _sortOrdersDesc(List<Order> list) {

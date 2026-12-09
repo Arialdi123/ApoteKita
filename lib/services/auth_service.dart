@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
 import 'cart_service.dart';
+import 'consultation_service.dart';
 import 'order_service.dart';
 
 /// Hasil operasi autentikasi
@@ -33,17 +34,23 @@ class AuthService extends ChangeNotifier {
     syncUsersFromFirestore();
   }
 
-  /// Sinkronkan state layanan dependen (Keranjang & Pesanan) sesuai sesi user aktif
+  /// Sinkronkan state layanan dependen (Keranjang, Pesanan & Konsultasi) sesuai sesi user aktif
   void _syncSessionServices(User? user) {
     if (user == null) {
       CartService().setUserAndSync(null);
       OrderService().setUserSession(userId: null);
+      ConsultationService().setUserSession(userId: null);
       return;
     }
     CartService().setUserAndSync(user.id);
     OrderService().setUserSession(
       userId: user.id,
       isStaff: user.role != UserRole.user,
+    );
+    ConsultationService().setUserSession(
+      userId: user.id,
+      isApotekerOrAdmin:
+          user.role == UserRole.apoteker || user.role == UserRole.admin,
     );
   }
 
@@ -1027,6 +1034,7 @@ class AuthService extends ChangeNotifier {
     _currentUser = null;
     await CartService().setUserAndSync(null);
     await OrderService().setUserSession(userId: null);
+    await ConsultationService().setUserSession(userId: null);
     notifyListeners();
   }
 

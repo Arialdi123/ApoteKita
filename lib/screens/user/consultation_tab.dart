@@ -683,6 +683,19 @@ class ConsultationChatScreen extends StatefulWidget {
 class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
   final _msgController = TextEditingController();
   final _scrollController = ScrollController();
+  int _lastMessageCount = 0;
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -733,6 +746,14 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
             appBar: AppBar(title: const Text('Konsultasi')),
             body: const Center(child: Text('Percakapan tidak ditemukan.')),
           );
+        }
+
+        if (thread.messages.length != _lastMessageCount) {
+          final isNewIncoming = thread.messages.length > _lastMessageCount;
+          _lastMessageCount = thread.messages.length;
+          if (isNewIncoming) {
+            _scrollToBottom();
+          }
         }
 
         return Scaffold(
