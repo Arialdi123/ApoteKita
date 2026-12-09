@@ -66,7 +66,7 @@ void main() async {
     MedicineService().seedIfEmpty();
     AuthService().syncUsersFromFirestore();
     OrderService().seedIfEmpty();
-    ConsultationService().initFirestoreSync();
+    ConsultationService().seedIfEmpty();
   } catch (e) {
     debugPrint('Firebase init notice: $e');
   }

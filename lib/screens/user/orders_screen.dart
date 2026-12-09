@@ -22,9 +22,6 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   int _selectedFilterIndex = 0;
 
-  String? _streamUserId;
-  Stream<List<Order>>? _userOrdersStream;
-
   static const List<String> _filters = [
     'Semua',
     'Menunggu Bayar',
@@ -33,18 +30,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
     'Selesai',
     'Dibatalkan',
   ];
-
-  void _ensureUserOrdersStream(String? uid) {
-    if (uid == null || uid.isEmpty) {
-      _streamUserId = null;
-      _userOrdersStream = null;
-      return;
-    }
-    if (_streamUserId != uid || _userOrdersStream == null) {
-      _streamUserId = uid;
-      _userOrdersStream = OrderService().watchUserOrders(userId: uid);
-    }
-  }
 
   List<Order> _applyStatusFilter(List<Order> source) {
     return source.where((order) {
@@ -80,50 +65,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         final isStaff =
             currentUser != null && currentUser.role != UserRole.user;
 
-        if (isStaff) {
-          return _buildOrdersBody(
-            context,
-            orders: orderService.orders,
-            isLoading: false,
-          );
-        }
+        final orders = isStaff
+            ? orderService.orders
+            : (currentUser == null ? const <Order>[] : orderService.userOrders);
 
-        final activeUid = orderService.resolveCurrentUserId(currentUser?.id);
-        _ensureUserOrdersStream(activeUid);
-
-        if (_userOrdersStream == null) {
-          return _buildOrdersBody(
-            context,
-            orders: const <Order>[],
-            isLoading: false,
-          );
-        }
-
-        return StreamBuilder<List<Order>>(
-          stream: _userOrdersStream,
-          initialData: orderService.userOrders,
-          builder: (context, snapshot) {
-            final isLoading =
-                snapshot.connectionState == ConnectionState.waiting &&
-                    (snapshot.data == null || snapshot.data!.isEmpty) &&
-                    orderService.userOrders.isEmpty;
-
-            // Gabungkan hasil stream Firestore dengan fallback lokal agar order yang baru dibuat langsung tampil instan
-            final remoteOrders = snapshot.data ?? const <Order>[];
-            final merged = <Order>[...remoteOrders];
-            for (final local in orderService.userOrders) {
-              if (!merged.any((o) => o.id == local.id)) {
-                merged.add(local);
-              }
-            }
-            merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-            return _buildOrdersBody(
-              context,
-              orders: merged,
-              isLoading: isLoading,
-            );
-          },
+        return _buildOrdersBody(
+          context,
+          orders: orders,
+          isLoading: false,
         );
       },
     );

@@ -1,16 +1,29 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/consultation.dart';
 
 /// Service terpadu untuk Validasi Resep & Chat Konsultasi Apoteker.
-/// Sinkron dengan Cloud Firestore ('prescriptions' & 'consultations') + in-memory state.
+/// Menggunakan listener real-time `.snapshots()` ke Cloud Firestore
+/// ('prescriptions' & 'consultations') dengan fallback offline in-memory.
 class ConsultationService extends ChangeNotifier {
   static final ConsultationService _instance = ConsultationService._internal();
   factory ConsultationService() => _instance;
 
   final List<PrescriptionRequest> _prescriptions = [];
   final List<ConsultationThread> _threads = [];
+
+  final List<PrescriptionRequest> _offlinePrescriptions = [];
+  final List<ConsultationThread> _offlineThreads = [];
+
+  String? _activeUserId;
+  bool _isApotekerOrAdmin = false;
+  int _sessionEpoch = 0;
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _prescriptionsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _consultationsSub;
 
   bool get _isFirebaseReady {
     try {
@@ -40,19 +53,19 @@ class ConsultationService extends ChangeNotifier {
 
   ConsultationService._internal() {
     _seedInitialData();
-    initFirestoreSync();
   }
 
   void _seedInitialData() {
     final now = DateTime.now();
-    _prescriptions.addAll([
+    _offlinePrescriptions.addAll([
       PrescriptionRequest(
         id: 'RSP-2026-001',
         userId: 'dev-001',
         userName: 'User ApoteKita',
         doctorName: 'dr. Hendra Wijaya, Sp.PD',
         clinicName: 'Klinik Pratama Sehat',
-        notes: 'Demam 2 hari disertai batuk berdahak. Mohon validasi Paracetamol & OBH Combi.',
+        notes:
+            'Demam 2 hari disertai batuk berdahak. Mohon validasi Paracetamol & OBH Combi.',
         requestedMedicineIds: ['med-001', 'med-003'],
         approvedMedicineIds: ['med-001', 'med-003'],
         status: PrescriptionStatus.pending,
@@ -74,7 +87,7 @@ class ConsultationService extends ChangeNotifier {
       ),
     ]);
 
-    _threads.add(
+    _offlineThreads.add(
       ConsultationThread(
         id: 'CHAT-001',
         userId: 'dev-001',
@@ -87,7 +100,8 @@ class ConsultationService extends ChangeNotifier {
             senderId: 'dev-001',
             senderName: 'User ApoteKita',
             senderRole: 'user',
-            text: 'Selamat pagi Kak Apoteker, apakah Paracetamol boleh diminum bersamaan dengan Vitamin C setelah makan?',
+            text:
+                'Selamat pagi Kak Apoteker, apakah Paracetamol boleh diminum bersamaan dengan Vitamin C setelah makan?',
             sentAt: now.subtract(const Duration(minutes: 30)),
           ),
           ChatMessage(
@@ -95,69 +109,206 @@ class ConsultationService extends ChangeNotifier {
             senderId: 'staff-apoteker-01',
             senderName: 'apt. Siti Rahma, S.Farm.',
             senderRole: 'apoteker',
-            text: 'Selamat pagi! Boleh sekali, Paracetamol dan Vitamin C aman dikonsumsi bersamaan sesudah makan. Pastikan minum air putih yang cukup ya.',
+            text:
+                'Selamat pagi! Boleh sekali, Paracetamol dan Vitamin C aman dikonsumsi bersamaan sesudah makan. Pastikan minum air putih yang cukup ya.',
             sentAt: now.subtract(const Duration(minutes: 25)),
           ),
         ],
       ),
     );
+
+    _prescriptions.addAll(_offlinePrescriptions);
+    _threads.addAll(_offlineThreads);
   }
 
-  Future<void> initFirestoreSync() async {
+  /// Seed koleksi awal ke Firestore jika masih kosong.
+  Future<void> seedIfEmpty() async {
     final presRef = _prescriptionsRef;
     final chatRef = _consultationsRef;
     if (presRef == null || chatRef == null) return;
 
     try {
-      final presSnap = await presRef.get();
+      final presSnap = await presRef.limit(1).get();
       if (presSnap.docs.isEmpty) {
         final batch = FirebaseFirestore.instance.batch();
-        for (final p in _prescriptions) {
+        for (final p in _offlinePrescriptions) {
           batch.set(presRef.doc(p.id), p.toMap(), SetOptions(merge: true));
         }
         await batch.commit();
-        debugPrint('✅ Berhasil seeding ${_prescriptions.length} resep awal ke Firestore!');
-      } else {
-        for (final doc in presSnap.docs) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          final item = PrescriptionRequest.fromMap(data);
-          final idx = _prescriptions.indexWhere((p) => p.id == item.id);
-          if (idx != -1) {
-            _prescriptions[idx] = item;
-          } else {
-            _prescriptions.add(item);
-          }
-        }
-        _prescriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        debugPrint(
+          '✅ Berhasil seeding ${_offlinePrescriptions.length} resep awal ke Firestore!',
+        );
       }
 
-      final chatSnap = await chatRef.get();
+      final chatSnap = await chatRef.limit(1).get();
       if (chatSnap.docs.isEmpty) {
         final batch = FirebaseFirestore.instance.batch();
-        for (final t in _threads) {
+        for (final t in _offlineThreads) {
           batch.set(chatRef.doc(t.id), t.toMap(), SetOptions(merge: true));
         }
         await batch.commit();
-        debugPrint('✅ Berhasil seeding ${_threads.length} thread konsultasi awal ke Firestore!');
-      } else {
-        for (final doc in chatSnap.docs) {
+        debugPrint(
+          '✅ Berhasil seeding ${_offlineThreads.length} thread konsultasi awal ke Firestore!',
+        );
+      }
+    } catch (e) {
+      debugPrint('ConsultationService seedIfEmpty notice: $e');
+    }
+  }
+
+  String? _resolveUserId([String? explicitUserId]) {
+    if (explicitUserId != null && explicitUserId.isNotEmpty) {
+      return explicitUserId;
+    }
+    if (_isFirebaseReady) {
+      try {
+        final fbUid = fb_auth.FirebaseAuth.instance.currentUser?.uid;
+        if (fbUid != null && fbUid.isNotEmpty) {
+          return fbUid;
+        }
+      } catch (_) {}
+    }
+    return _activeUserId;
+  }
+
+  /// Batalkan seluruh StreamSubscription aktif secara sinkron.
+  void _cancelSubscriptions() {
+    final oldPres = _prescriptionsSub;
+    final oldChat = _consultationsSub;
+    _prescriptionsSub = null;
+    _consultationsSub = null;
+    if (oldPres != null) unawaited(oldPres.cancel());
+    if (oldChat != null) unawaited(oldChat.cancel());
+  }
+
+  /// Atur sesi aktif saat login/logout/pindah akun dan pasang listener real-time `.snapshots()`.
+  /// Membersihkan data & subscription sebelumnya agar tidak ada duplikasi atau kebocoran data.
+  Future<void> setUserSession({
+    required String? userId,
+    bool isApotekerOrAdmin = false,
+  }) async {
+    final epoch = ++_sessionEpoch;
+    _cancelSubscriptions();
+
+    _prescriptions.clear();
+    _threads.clear();
+
+    if (userId == null || userId.isEmpty) {
+      _activeUserId = null;
+      _isApotekerOrAdmin = false;
+      notifyListeners();
+      return;
+    }
+
+    _activeUserId = userId;
+    _isApotekerOrAdmin = isApotekerOrAdmin;
+
+    final presRef = _prescriptionsRef;
+    final chatRef = _consultationsRef;
+
+    if (presRef == null || chatRef == null) {
+      // Fallback offline / unit test (sinkron tanpa duplikasi)
+      _loadOfflineFallback(userId, isApotekerOrAdmin);
+      notifyListeners();
+      return;
+    }
+
+    // Muat fallback lokal terlebih dahulu jika offline/menunggu snapshot pertama
+    _loadOfflineFallback(userId, isApotekerOrAdmin);
+    notifyListeners();
+
+    final Query<Map<String, dynamic>> presQuery = isApotekerOrAdmin
+        ? presRef
+        : presRef.where('userId', isEqualTo: userId);
+
+    final Query<Map<String, dynamic>> chatQuery = isApotekerOrAdmin
+        ? chatRef
+        : chatRef.where('userId', isEqualTo: userId);
+
+    _prescriptionsSub = presQuery.snapshots().listen(
+      (snapshot) {
+        if (epoch != _sessionEpoch) return;
+        if (snapshot.docs.isEmpty && isApotekerOrAdmin) {
+          unawaited(seedIfEmpty());
+        }
+        final remote = snapshot.docs.map((doc) {
           final data = doc.data();
           data['id'] = doc.id;
-          final thread = ConsultationThread.fromMap(data);
-          final idx = _threads.indexWhere((t) => t.id == thread.id);
-          if (idx != -1) {
-            _threads[idx] = thread;
-          } else {
-            _threads.add(thread);
-          }
+          return PrescriptionRequest.fromMap(data);
+        }).toList();
+        remote.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+        _prescriptions
+          ..clear()
+          ..addAll(remote);
+        notifyListeners();
+      },
+      onError: (e) {
+        debugPrint('ConsultationService prescriptions stream notice: $e');
+      },
+    );
+
+    _consultationsSub = chatQuery.snapshots().listen(
+      (snapshot) {
+        if (epoch != _sessionEpoch) return;
+        if (snapshot.docs.isEmpty && isApotekerOrAdmin) {
+          unawaited(seedIfEmpty());
         }
-        _threads.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      }
-      notifyListeners();
-    } catch (e) {
-      debugPrint('ConsultationService Firestore sync notice: $e');
+        final remote = snapshot.docs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          return ConsultationThread.fromMap(data);
+        }).toList();
+        remote.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+        _threads
+          ..clear()
+          ..addAll(remote);
+        notifyListeners();
+      },
+      onError: (e) {
+        debugPrint('ConsultationService consultations stream notice: $e');
+      },
+    );
+  }
+
+  void _loadOfflineFallback(String userId, bool isApotekerOrAdmin) {
+    _prescriptions.clear();
+    _threads.clear();
+
+    if (isApotekerOrAdmin) {
+      _prescriptions.addAll(_offlinePrescriptions);
+      _threads.addAll(_offlineThreads);
+    } else {
+      _prescriptions.addAll(
+        _offlinePrescriptions.where((p) => p.userId == userId),
+      );
+      _threads.addAll(
+        _offlineThreads.where((t) => t.userId == userId),
+      );
     }
+
+    _prescriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _threads.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  /// Sinkronkan ulang listener real-time (misal dipanggil dari tombol refresh dashboard).
+  Future<void> initFirestoreSync() async {
+    final uid = _resolveUserId();
+    if (uid == null || uid.isEmpty) {
+      await seedIfEmpty();
+      return;
+    }
+    await setUserSession(
+      userId: uid,
+      isApotekerOrAdmin: _isApotekerOrAdmin,
+    );
+  }
+
+  @override
+  void dispose() {
+    _cancelSubscriptions();
+    super.dispose();
   }
 
   // ─── Prescriptions ──────────────────────────────────────────────────────────
@@ -165,9 +316,7 @@ class ConsultationService extends ChangeNotifier {
       List.unmodifiable(_prescriptions);
 
   List<PrescriptionRequest> getPrescriptionsForUser(String userId) {
-    return _prescriptions
-        .where((p) => p.userId == userId || userId == 'dev-001')
-        .toList();
+    return _prescriptions.where((p) => p.userId == userId).toList();
   }
 
   int get pendingPrescriptionCount => _prescriptions
@@ -184,7 +333,7 @@ class ConsultationService extends ChangeNotifier {
   }) async {
     final now = DateTime.now();
     final id =
-        'RSP-${now.year}-${(now.millisecondsSinceEpoch % 10000).toString().padLeft(4, '0')}';
+        'RSP-${now.year}-${(now.millisecondsSinceEpoch % 100000).toString().padLeft(5, '0')}';
 
     final req = PrescriptionRequest(
       id: id,
@@ -199,6 +348,9 @@ class ConsultationService extends ChangeNotifier {
       createdAt: now,
     );
 
+    _offlinePrescriptions.removeWhere((p) => p.id == req.id);
+    _offlinePrescriptions.insert(0, req);
+    _prescriptions.removeWhere((p) => p.id == req.id);
     _prescriptions.insert(0, req);
     notifyListeners();
 
@@ -264,9 +416,7 @@ class ConsultationService extends ChangeNotifier {
   List<ConsultationThread> get threads => List.unmodifiable(_threads);
 
   List<ConsultationThread> getThreadsForUser(String userId) {
-    return _threads
-        .where((t) => t.userId == userId || userId == 'dev-001')
-        .toList();
+    return _threads.where((t) => t.userId == userId).toList();
   }
 
   int get activeThreadCount => _threads.where((t) => !t.isResolved).length;
@@ -286,7 +436,7 @@ class ConsultationService extends ChangeNotifier {
     required String firstMessage,
   }) async {
     final now = DateTime.now();
-    final id = 'CHAT-${(now.millisecondsSinceEpoch % 100000)}';
+    final id = 'CHAT-${(now.millisecondsSinceEpoch % 1000000)}';
     final msg = ChatMessage(
       id: 'msg-${now.millisecondsSinceEpoch}',
       senderId: userId,
@@ -303,6 +453,10 @@ class ConsultationService extends ChangeNotifier {
       updatedAt: now,
       messages: [msg],
     );
+
+    _offlineThreads.removeWhere((t) => t.id == thread.id);
+    _offlineThreads.insert(0, thread);
+    _threads.removeWhere((t) => t.id == thread.id);
     _threads.insert(0, thread);
     notifyListeners();
 
@@ -331,7 +485,7 @@ class ConsultationService extends ChangeNotifier {
 
     final now = DateTime.now();
     final msg = ChatMessage(
-      id: 'msg-${now.millisecondsSinceEpoch}',
+      id: 'msg-${now.microsecondsSinceEpoch}',
       senderId: senderId,
       senderName: senderName,
       senderRole: senderRole,
@@ -351,11 +505,19 @@ class ConsultationService extends ChangeNotifier {
     final chatRef = _consultationsRef;
     if (chatRef != null) {
       try {
-        await chatRef
-            .doc(threadId)
-            .set(thread.toMap(), SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Failed to update consultation messages: $e');
+        await chatRef.doc(threadId).update({
+          'messages': FieldValue.arrayUnion([msg.toMap()]),
+          'updatedAt': now.toIso8601String(),
+          if (senderRole == 'user') 'isResolved': false,
+        });
+      } catch (_) {
+        try {
+          await chatRef
+              .doc(threadId)
+              .set(thread.toMap(), SetOptions(merge: true));
+        } catch (e) {
+          debugPrint('Failed to update consultation messages: $e');
+        }
       }
     }
   }

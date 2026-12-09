@@ -451,5 +451,41 @@ void main() {
           ConsultationThread.fromMap(updatedThread.toMap());
       expect(threadRoundTrip.messages.length, 2);
     });
+
+    test('repeated login/logout does not duplicate orders or consultation data',
+        () async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final consult = ConsultationService();
+
+      await auth.login(email: 'user@apotekkita.com', password: '123456');
+      final initialUserOrdersCount = orderService.userOrders.length;
+      final initialPresCount = consult.prescriptions.length;
+      final initialThreadsCount = consult.threads.length;
+
+      // Logout -> semua state sesi dibersihkan
+      await auth.logout();
+      expect(orderService.userOrders, isEmpty);
+      expect(orderService.orders, isEmpty);
+      expect(consult.prescriptions, isEmpty);
+      expect(consult.threads, isEmpty);
+
+      // Login apoteker -> logout -> login user kembali 3x
+      for (var i = 0; i < 3; i++) {
+        await auth.login(
+            email: 'apoteker@apotekkita.com', password: '123456');
+        expect(orderService.orders.map((o) => o.id).toSet().length,
+            orderService.orders.length);
+        expect(consult.threads.map((t) => t.id).toSet().length,
+            consult.threads.length);
+        await auth.logout();
+
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        expect(orderService.userOrders.length, initialUserOrdersCount);
+        expect(consult.prescriptions.length, initialPresCount);
+        expect(consult.threads.length, initialThreadsCount);
+        await auth.logout();
+      }
+    });
   });
 }
