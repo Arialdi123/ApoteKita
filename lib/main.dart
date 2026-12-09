@@ -65,7 +65,7 @@ void main() async {
     // Otomatis isi & sinkronkan koleksi Firestore (medicines, users, orders, prescriptions, consultations)
     MedicineService().seedIfEmpty();
     AuthService().syncUsersFromFirestore();
-    OrderService().initFirestoreSync();
+    OrderService().seedIfEmpty();
     ConsultationService().initFirestoreSync();
   } catch (e) {
     debugPrint('Firebase init notice: $e');

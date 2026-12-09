@@ -1,10 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:apotek_kita/main.dart';
+import 'package:apotek_kita/models/cart_item.dart';
 import 'package:apotek_kita/models/consultation.dart';
 import 'package:apotek_kita/models/medicine.dart';
 import 'package:apotek_kita/models/order.dart';
 import 'package:apotek_kita/models/user.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
+import 'package:apotek_kita/screens/user/orders_screen.dart';
 import 'package:apotek_kita/services/auth_service.dart';
 import 'package:apotek_kita/services/cart_service.dart';
 import 'package:apotek_kita/services/consultation_service.dart';
@@ -187,6 +190,90 @@ void main() {
 
       await medService.deleteMedicine(createdMed.id);
       expect(medService.getMedicineByIdSync(createdMed.id), isNull);
+    });
+
+    testWidgets(
+        'OrdersScreen isolates orders by userId across login/logout while admin sees all',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+
+      // 1. Login user A & buat pesanan
+      final loginA = await tester.runAsync(
+        () => auth.login(
+          email: 'user@apotekkita.com',
+          password: '123456',
+        ),
+      );
+      expect(loginA!.success, isTrue);
+      final userAId = auth.currentUser!.id;
+
+      final orderA = orderService.createOrder(
+        userId: userAId,
+        items: [
+          CartItem(
+            medicineId: 'med-001',
+            medicineName: 'Paracetamol User A',
+            genericName: 'Paracetamol',
+            price: 5000,
+            imageIcon: 'medication',
+            unit: 'Strip',
+            stock: 50,
+            quantity: 2,
+          ),
+        ],
+        pickupMethod: PickupMethod.pickup,
+        paymentMethod: PaymentMethod.payAtPharmacy,
+      );
+
+      expect(orderService.userOrders.any((o) => o.id == orderA.id), isTrue);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: OrdersScreen(isTab: true)),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(orderA.id), findsOneWidget);
+
+      // 2. Logout -> data pesanan dibersihkan
+      await tester.runAsync(() => auth.logout());
+      expect(orderService.userOrders, isEmpty);
+      expect(orderService.orders, isEmpty);
+
+      // 3. Login user B -> pesanan user A TIDAK muncul
+      final userBEmail =
+          'userb.${DateTime.now().millisecondsSinceEpoch}@apotekkita.com';
+      final regB = await tester.runAsync(
+        () => auth.register(
+          name: 'User B',
+          email: userBEmail,
+          phone: '081999888777',
+          password: 'password123',
+        ),
+      );
+      expect(regB!.success, isTrue);
+      expect(orderService.userOrders.any((o) => o.id == orderA.id), isFalse);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: OrdersScreen(isTab: true)),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(orderA.id), findsNothing);
+      expect(find.text('Belum ada pesanan'), findsOneWidget);
+
+      // 4. Logout lalu login Admin -> semua pesanan (termasuk orderA) muncul
+      await tester.runAsync(() => auth.logout());
+      final loginAdmin = await tester.runAsync(
+        () => auth.login(
+          email: 'admin@apotekkita.com',
+          password: '123456',
+        ),
+      );
+      expect(loginAdmin!.success, isTrue);
+      expect(orderService.orders.any((o) => o.id == orderA.id), isTrue);
+
+      await tester.runAsync(() => auth.logout());
     });
   });
 
