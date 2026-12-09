@@ -17,6 +17,7 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String? _resolvedId;
+  bool _isCancelling = false;
 
   @override
   void didChangeDependencies() {
@@ -59,6 +60,69 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         backgroundColor: AppColors.green,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  void _handleCancelOrder(Order order) {
+    if (_isCancelling) return;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Batalkan Pesanan?'),
+        content: const Text(
+          'Pesanan yang dibatalkan akan otomatis mengembalikan stok obat.',
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Tidak',
+                style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              if (!mounted) return;
+              setState(() => _isCancelling = true);
+              try {
+                final ok = await OrderService().cancelOrder(order.id);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? 'Pesanan dibatalkan dan stok obat dikembalikan.'
+                          : 'Pesanan tidak dapat dibatalkan.',
+                    ),
+                    backgroundColor: ok ? AppColors.green : AppColors.error,
+                  ),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Gagal membatalkan pesanan: $e'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              } finally {
+                if (mounted) {
+                  setState(() => _isCancelling = false);
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
       ),
     );
   }
@@ -539,7 +603,43 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
                 const SizedBox(height: 16),
 
-                // ── Section 6: Laporkan Masalah ─────────────────────────────
+                // ── Section 6: Batalkan Pesanan / Laporkan Masalah ──────────
+                if (order.orderStatus == OrderStatus.pending ||
+                    order.orderStatus == OrderStatus.processing) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isCancelling
+                          ? null
+                          : () => _handleCancelOrder(order),
+                      icon: _isCancelling
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.cancel_outlined,
+                              size: 18, color: AppColors.error),
+                      label: Text(
+                        _isCancelling
+                            ? 'Membatalkan...'
+                            : 'Batalkan Pesanan',
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.error),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (order.problemReport == null)
                   Center(
                     child: TextButton.icon(

@@ -100,6 +100,128 @@ void main() {
       expect(relogin.success, isTrue);
       await auth.logout();
     });
+
+    test(
+        'atomic checkout prevents overselling, rolls back on failure, and cancel restores stock',
+        () async {
+      final medService = MedicineService();
+      final orderService = OrderService();
+
+      // Siapkan 2 obat: satu stok 5, satu stok 1
+      final medEnough = await medService.addMedicine(
+        const Medicine(
+          id: 'med-tx-enough',
+          name: 'Vitamin Uji Stok',
+          category: MedicineCategory.vitamin,
+          price: 10000,
+          stock: 5,
+          imageIcon: 'medication',
+          description: 'Uji transaksi',
+          indication: 'Uji',
+          ingredients: 'Vit C',
+          dosage: '1x1',
+          sideEffects: '-',
+          warning: '-',
+        ),
+      );
+      final medLimited = await medService.addMedicine(
+        const Medicine(
+          id: 'med-tx-limited',
+          name: 'Obat Terbatas 100 mg',
+          category: MedicineCategory.obatBebas,
+          price: 15000,
+          stock: 1,
+          imageIcon: 'medication',
+          description: 'Uji race condition',
+          indication: 'Uji',
+          ingredients: 'Zat X',
+          dosage: '1x1',
+          sideEffects: '-',
+          warning: '-',
+        ),
+      );
+
+      // 1. Gagal checkout saat salah satu item kurang -> stok medEnough TIDAK berkurang (tetap 5)
+      await expectLater(
+        orderService.createOrderAtomic(
+          userId: 'user-fail',
+          items: [
+            CartItem.fromMedicine(medEnough, quantity: 2),
+            CartItem.fromMedicine(medLimited, quantity: 3),
+          ],
+          pickupMethod: PickupMethod.pickup,
+          paymentMethod: PaymentMethod.bankTransfer,
+        ),
+        throwsA(
+          isA<InsufficientStockException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('Obat Terbatas 100 mg'),
+              contains('sisa 1'),
+              contains('diminta 3'),
+            ),
+          ),
+        ),
+      );
+      expect(medService.getMedicineByIdSync(medEnough.id)?.stock, 5);
+      expect(medService.getMedicineByIdSync(medLimited.id)?.stock, 1);
+
+      // 2. Stok 1, dua akun checkout bersamaan -> hanya 1 yang berhasil
+      var successCount = 0;
+      var failCount = 0;
+      Order? wonOrder;
+
+      await Future.wait([
+        orderService
+            .createOrderAtomic(
+              userId: 'user-race-1',
+              items: [CartItem.fromMedicine(medLimited, quantity: 1)],
+              pickupMethod: PickupMethod.pickup,
+              paymentMethod: PaymentMethod.bankTransfer,
+            )
+            .then((o) {
+          successCount++;
+          wonOrder = o;
+        }).catchError((e) {
+          if (e is InsufficientStockException) failCount++;
+        }),
+        orderService
+            .createOrderAtomic(
+              userId: 'user-race-2',
+              items: [CartItem.fromMedicine(medLimited, quantity: 1)],
+              pickupMethod: PickupMethod.pickup,
+              paymentMethod: PaymentMethod.bankTransfer,
+            )
+            .then((o) {
+          successCount++;
+          wonOrder = o;
+        }).catchError((e) {
+          if (e is InsufficientStockException) failCount++;
+        }),
+      ]);
+
+      expect(successCount, 1);
+      expect(failCount, 1);
+      expect(medService.getMedicineByIdSync(medLimited.id)?.stock, 0);
+      expect(wonOrder, isNotNull);
+
+      // 3. Batalkan pesanan -> stok kembali ke 1 (dan cancel ulang tidak menggandakan stok)
+      final cancelledFirst = await orderService.cancelOrder(wonOrder!.id);
+      expect(cancelledFirst, isTrue);
+      expect(
+        orderService.getOrderById(wonOrder!.id)?.orderStatus,
+        OrderStatus.cancelled,
+      );
+      expect(medService.getMedicineByIdSync(medLimited.id)?.stock, 1);
+
+      final cancelledSecond = await orderService.cancelOrder(wonOrder!.id);
+      expect(cancelledSecond, isFalse);
+      expect(medService.getMedicineByIdSync(medLimited.id)?.stock, 1);
+
+      await medService.deleteMedicine(medEnough.id);
+      await medService.deleteMedicine(medLimited.id);
+    });
   });
 
   group('MedicineService, CartService & OrderService', () {

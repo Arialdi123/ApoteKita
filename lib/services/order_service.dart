@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/order.dart';
 import '../models/cart_item.dart';
 import '../data/order_data.dart';
+import 'medicine_service.dart';
 
 /// Service pengelola Pesanan dan Transaksi.
 /// - Untuk role `user`: hanya memuat & memantau pesanan milik user aktif (`where('userId', isEqualTo: uid)`).
@@ -321,8 +322,7 @@ class OrderService extends ChangeNotifier {
     return null;
   }
 
-  /// Buat pesanan baru dan simpan ke Cloud Firestore.
-  Order createOrder({
+  Order _buildNewOrder({
     required String userId,
     required List<CartItem> items,
     required PickupMethod pickupMethod,
@@ -342,7 +342,7 @@ class OrderService extends ChangeNotifier {
     final shippingCost = pickupMethod.shippingCost;
     final total = subtotal + shippingCost;
 
-    final newOrder = Order(
+    return Order(
       id: id,
       userId: userId,
       items: items.map((item) => item.copyWith()).toList(),
@@ -358,15 +358,62 @@ class OrderService extends ChangeNotifier {
           : OrderStatus.pending,
       createdAt: now,
     );
+  }
 
+  void _registerOrderLocally(Order newOrder) {
     _offlineStore.insert(0, newOrder);
-    if (_activeUserId == null || _activeUserId == userId) {
+    if (_activeUserId == null || _activeUserId == newOrder.userId) {
       _userOrders.insert(0, newOrder);
     }
     if (_isStaffSession) {
       _orders.insert(0, newOrder);
     }
     notifyListeners();
+  }
+
+  /// Buat pesanan baru dan kurangi stok semua obat secara atomik dalam satu Firestore Transaction.
+  /// Jika ada stok yang tidak mencukupi, transaksi dibatalkan dan melempar [InsufficientStockException].
+  Future<Order> createOrderAtomic({
+    required String userId,
+    required List<CartItem> items,
+    required PickupMethod pickupMethod,
+    required PaymentMethod paymentMethod,
+    String? deliveryAddress,
+  }) async {
+    final newOrder = _buildNewOrder(
+      userId: userId,
+      items: items,
+      pickupMethod: pickupMethod,
+      paymentMethod: paymentMethod,
+      deliveryAddress: deliveryAddress,
+    );
+
+    await MedicineService().reduceStockForOrder(
+      newOrder.items,
+      orderToCreate: newOrder,
+    );
+
+    _registerOrderLocally(newOrder);
+    return newOrder;
+  }
+
+  /// Buat pesanan baru dan simpan ke Cloud Firestore.
+  Order createOrder({
+    required String userId,
+    required List<CartItem> items,
+    required PickupMethod pickupMethod,
+    required PaymentMethod paymentMethod,
+    String? deliveryAddress,
+  }) {
+    final newOrder = _buildNewOrder(
+      userId: userId,
+      items: items,
+      pickupMethod: pickupMethod,
+      paymentMethod: paymentMethod,
+      deliveryAddress: deliveryAddress,
+    );
+
+    _registerOrderLocally(newOrder);
 
     // Simpan ke Cloud Firestore di latar belakang
     _saveOrderToFirestore(newOrder);
@@ -422,6 +469,15 @@ class OrderService extends ChangeNotifier {
     final order = _findMutableOrder(orderId);
     if (order == null) return false;
 
+    if (status == OrderStatus.cancelled) {
+      if (order.orderStatus == OrderStatus.completed ||
+          order.orderStatus == OrderStatus.cancelled) {
+        return false;
+      }
+      unawaited(cancelOrder(orderId));
+      return true;
+    }
+
     order.orderStatus = status;
     notifyListeners();
     _saveOrderToFirestore(order);
@@ -445,18 +501,91 @@ class OrderService extends ChangeNotifier {
     return true;
   }
 
-  /// Batalkan pesanan
-  bool cancelOrder(String orderId) {
+  /// Batalkan pesanan dan kembalikan stok obat secara atomik via Firestore Transaction.
+  Future<bool> cancelOrder(String orderId) async {
     final order = _findMutableOrder(orderId);
     if (order == null) return false;
-    if (order.orderStatus == OrderStatus.completed) {
-      return false; // Pesanan selesai tidak dapat dibatalkan
+    if (order.orderStatus == OrderStatus.completed ||
+        order.orderStatus == OrderStatus.cancelled) {
+      return false; // Pesanan selesai atau sudah dibatalkan tidak diproses ulang
     }
 
-    order.orderStatus = OrderStatus.cancelled;
-    notifyListeners();
-    _saveOrderToFirestore(order);
+    final ref = _ordersRef;
+    if (ref != null) {
+      final medRef = FirebaseFirestore.instance.collection('medicines');
+      final groupedQty = <String, int>{};
+      for (final item in order.items) {
+        if (item.quantity <= 0) continue;
+        groupedQty[item.medicineId] =
+            (groupedQty[item.medicineId] ?? 0) + item.quantity;
+      }
 
+      final restoredStocks = <String, int>{};
+      var cancelledInFirestore = false;
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // 1. Fase READ: baca dokumen pesanan & semua dokumen obat terkait
+        final orderDocRef = ref.doc(orderId);
+        final orderSnap = await transaction.get(orderDocRef);
+
+        if (orderSnap.exists && orderSnap.data() != null) {
+          final remoteStatus = orderSnap.data()!['orderStatus']?.toString();
+          if (remoteStatus == OrderStatus.completed.name ||
+              remoteStatus == OrderStatus.cancelled.name) {
+            return;
+          }
+        }
+
+        final medSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        for (final medId in groupedQty.keys) {
+          medSnapshots[medId] = await transaction.get(medRef.doc(medId));
+        }
+
+        // 2. Fase WRITE: kembalikan stok obat & ubah status pesanan menjadi cancelled
+        for (final entry in groupedQty.entries) {
+          final snap = medSnapshots[entry.key]!;
+          final data = snap.data();
+          if (snap.exists && data != null) {
+            final current = (data['stock'] as num?)?.toInt() ?? 0;
+            final next = current + entry.value;
+            transaction.update(medRef.doc(entry.key), {'stock': next});
+            restoredStocks[entry.key] = next;
+          }
+        }
+
+        if (orderSnap.exists) {
+          transaction.update(orderDocRef, {
+            'orderStatus': OrderStatus.cancelled.name,
+          });
+        } else {
+          transaction.set(
+            orderDocRef,
+            {
+              ...order.toMap(),
+              'orderStatus': OrderStatus.cancelled.name,
+            },
+            SetOptions(merge: true),
+          );
+        }
+        cancelledInFirestore = true;
+      });
+
+      if (!cancelledInFirestore) {
+        order.orderStatus = OrderStatus.cancelled;
+        notifyListeners();
+        return false;
+      }
+
+      order.orderStatus = OrderStatus.cancelled;
+      MedicineService().applyLocalStockUpdates(restoredStocks);
+      notifyListeners();
+      return true;
+    }
+
+    // Fallback offline / unit test: ubah status & kembalikan stok secara sinkron-atomik
+    order.orderStatus = OrderStatus.cancelled;
+    await MedicineService().restoreStockForOrder(order.items);
+    notifyListeners();
     return true;
   }
 

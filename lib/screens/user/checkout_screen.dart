@@ -19,6 +19,7 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   PickupMethod _selectedPickup = PickupMethod.pickup;
   PaymentMethod _selectedPayment = PaymentMethod.bankTransfer;
+  bool _isSubmitting = false;
   final TextEditingController _addressController = TextEditingController(
     text: 'Jl. Merdeka No. 45, RT 03/RW 02, Jakarta Selatan, 12110',
   );
@@ -30,10 +31,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _showConfirmationBottomSheet() {
+    if (_isSubmitting) return;
     final cart = CartService();
+    if (cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keranjang belanja kosong.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     final subtotal = cart.subtotal;
     final shipping = _selectedPickup.shippingCost;
     final total = subtotal + shipping;
+    var sheetConfirmed = false;
 
     showModalBottomSheet(
       context: context,
@@ -142,10 +155,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        _processCheckout();
-                      },
+                      onPressed: _isSubmitting
+                          ? null
+                          : () {
+                              if (sheetConfirmed) return;
+                              sheetConfirmed = true;
+                              Navigator.of(sheetContext).pop();
+                              _processCheckout();
+                            },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.green,
                         foregroundColor: Colors.white,
@@ -171,7 +188,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  void _processCheckout() {
+  Future<void> _processCheckout() async {
+    if (_isSubmitting) return;
     final cart = CartService();
     if (cart.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -183,28 +201,72 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    setState(() => _isSubmitting = true);
+
     final user = AuthService().currentUser;
     final userId = user?.id ?? 'guest_01';
 
-    final order = OrderService().createOrder(
-      userId: userId,
-      items: cart.items,
-      pickupMethod: _selectedPickup,
-      paymentMethod: _selectedPayment,
-      deliveryAddress: _selectedPickup == PickupMethod.delivery
-          ? _addressController.text.trim()
-          : null,
-    );
+    try {
+      final order = await OrderService().createOrderAtomic(
+        userId: userId,
+        items: cart.items,
+        pickupMethod: _selectedPickup,
+        paymentMethod: _selectedPayment,
+        deliveryAddress: _selectedPickup == PickupMethod.delivery
+            ? _addressController.text.trim()
+            : null,
+      );
 
-    // Kurangi stok obat sesuai item pesanan & kosongkan keranjang belanja
-    MedicineService().reduceStockForOrder(cart.items);
-    cart.clearCart();
+      cart.clearCart();
 
-    // Pindah ke halaman Order Success
-    Navigator.of(context).pushReplacementNamed(
-      AppRoutes.orderSuccess,
-      arguments: order.id,
-    );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.orderSuccess,
+        arguments: order.id,
+      );
+    } on InsufficientStockException catch (e) {
+      // Segarkan katalog agar sisa stok terbaru tampil di UI
+      MedicineService().initFirestoreSync();
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, color: AppColors.error),
+              SizedBox(width: 8),
+              Expanded(child: Text('Stok Obat Tidak Cukup')),
+            ],
+          ),
+          content: Text(e.message),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memproses pesanan: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   Widget _buildConfirmRow(String label, String value, {bool isTotal = false}) {
@@ -524,10 +586,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
               // Button Konfirmasi
               ElevatedButton(
-                onPressed: _showConfirmationBottomSheet,
+                onPressed: _isSubmitting ? null : _showConfirmationBottomSheet,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.green,
+                  disabledBackgroundColor:
+                      AppColors.green.withValues(alpha: 0.6),
                   foregroundColor: Colors.white,
+                  disabledForegroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(
@@ -540,14 +605,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Konfirmasi Pesanan'),
-                    SizedBox(width: 6),
-                    Icon(Icons.check_circle_outline_rounded, size: 18),
-                  ],
-                ),
+                child: _isSubmitting
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Text('Memproses...'),
+                        ],
+                      )
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Konfirmasi Pesanan'),
+                          SizedBox(width: 6),
+                          Icon(Icons.check_circle_outline_rounded, size: 18),
+                        ],
+                      ),
               ),
             ],
           ),
