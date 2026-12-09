@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper Functions ────────────────────────────────────────────────────
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    /// Mengambil role pengguna dari users/{uid}.role (default 'user' jika belum ada)
+    function getRole() {
+      return isSignedIn() &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user')
+        : 'user';
+    }
+
+    function isAdmin() {
+      return getRole() == 'admin';
+    }
+
+    function isApoteker() {
+      return getRole() == 'apoteker';
+    }
+
+    function isPegawai() {
+      return getRole() == 'pegawai';
+    }
+
+    /// Staf apotek (apoteker, pegawai, dan admin)
+    function isStaff() {
+      return getRole() in ['apoteker', 'pegawai', 'admin'];
+    }
+
+    // ─── 1. Koleksi users ────────────────────────────────────────────────────
+    // - User hanya boleh baca/ubah dokumen miliknya sendiri,
+    //   dan TIDAK boleh mengubah atau menetapkan field 'role' menjadi selain 'user'.
+    // - Admin boleh baca, buat, ubah, dan hapus semua dokumen user.
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.get('role', 'user') == 'user'
+      );
+
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) ||
+          (
+            resource.data.get('role', null) == null &&
+            request.resource.data.get('role', 'user') == 'user'
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ─── 2. Koleksi medicines ────────────────────────────────────────────────
+    // - Semua user yang login boleh membaca katalog obat.
+    // - Tulis penuh (create, update semua field, delete) hanya admin.
+    // - Apoteker & pegawai hanya boleh mengubah field 'stock' (>= 0).
+    // - User biasa hanya boleh mengurangi field 'stock' saat checkout.
+    match /medicines/{medicineId} {
+      allow read: if isSignedIn();
+
+      allow create, delete: if isAdmin();
+
+      allow update: if isAdmin() ||
+        (
+          (isApoteker() || isPegawai()) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']) &&
+          request.resource.data.stock is int &&
+          request.resource.data.stock >= 0
+        ) ||
+        (
+          isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']) &&
+          request.resource.data.stock is int &&
+          request.resource.data.stock >= 0 &&
+          request.resource.data.stock < resource.data.stock
+        );
+    }
+
+    // ─── 3. Koleksi carts ────────────────────────────────────────────────────
+    // - Hanya pemilik keranjang (document ID = userId) yang boleh baca/tulis.
+    match /carts/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // ─── 4. Koleksi orders ───────────────────────────────────────────────────
+    // - User hanya boleh baca/buat pesanan miliknya sendiri (userId == auth.uid).
+    // - User boleh melakukan update terbatas pada pesanannya sendiri:
+    //   batal ('cancelled'), konfirmasi diterima ('completed'),
+    //   pembayaran ('paid' -> 'processing'), dan lapor masalah ('problemReport').
+    // - Apoteker, pegawai, dan admin boleh baca semua pesanan & update status.
+    // - Hapus pesanan hanya admin.
+    match /orders/{orderId} {
+      allow read: if isStaff() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid;
+
+      allow update: if isAdmin() ||
+        (
+          isStaff() &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['orderStatus', 'paymentStatus', 'problemReport'])
+        ) ||
+        (
+          isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == resource.data.userId &&
+          isValidUserOrderUpdate()
+        );
+
+      allow delete: if isAdmin();
+
+      function isValidUserOrderUpdate() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let statusChanged = changed.hasAny(['orderStatus']);
+        let paymentChanged = changed.hasAny(['paymentStatus']);
+        return changed.hasOnly(['orderStatus', 'paymentStatus', 'problemReport']) &&
+          (
+            !statusChanged ||
+            (request.resource.data.orderStatus == 'cancelled' && resource.data.orderStatus != 'completed') ||
+            request.resource.data.orderStatus == 'completed' ||
+            (request.resource.data.orderStatus == 'processing' && request.resource.data.paymentStatus == 'paid')
+          ) &&
+          (
+            !paymentChanged ||
+            request.resource.data.paymentStatus == 'paid'
+          );
+      }
+    }
+
+    // ─── 5. Koleksi prescriptions ────────────────────────────────────────────
+    // - User hanya boleh baca/ajukan resep miliknya sendiri,
+    //   serta menandai 'isOrdered' (tidak boleh mengubah status validasi apoteker).
+    // - Apoteker dan admin boleh baca/buat/ubah semua resep; hapus hanya admin.
+    match /prescriptions/{prescriptionId} {
+      allow read: if isApoteker() || isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isApoteker() || isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.get('status', 'pending') == 'pending'
+      );
+
+      allow update: if isApoteker() || isAdmin() || (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOrdered'])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ─── 6. Koleksi consultations ────────────────────────────────────────────
+    // - User hanya boleh baca/buat/kirim pesan pada thread konsultasi miliknya sendiri.
+    // - Apoteker dan admin boleh baca/buat/ubah semua thread; hapus hanya admin.
+    match /consultations/{threadId} {
+      allow read: if isApoteker() || isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isApoteker() || isAdmin() || (
+        isSignedIn() && request.resource.data.userId == request.auth.uid
+      );
+
+      allow update: if isApoteker() || isAdmin() || (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId
+      );
+
+      allow delete: if isAdmin();
+    }
+  }
+}
