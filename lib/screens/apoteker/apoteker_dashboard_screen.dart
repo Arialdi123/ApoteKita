@@ -888,6 +888,32 @@ class _ApotekerOrdersStockTab extends StatelessWidget {
                               ],
                             ),
                           ],
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DownloadReceiptButton(
+                                  order: o,
+                                  compact: true,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: () => Navigator.of(context).pushNamed(
+                                  AppRoutes.orderDetail,
+                                  arguments: o.id,
+                                ),
+                                icon: const Icon(Icons.visibility_outlined, size: 16),
+                                label: const Text('Detail'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 38),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     );

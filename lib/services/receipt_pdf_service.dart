@@ -1,0 +1,429 @@
+import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import '../models/order.dart';
+import '../services/auth_service.dart';
+import '../widgets/order_widgets.dart';
+
+/// Service pembuat dan pengunduh struk transaksi PDF menggunakan package `pdf` dan `printing`.
+class ReceiptPdfService {
+  static const List<String> _indonesianMonths = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  /// Memformat tanggal ke bahasa Indonesia, misal: "9 Desember 2026, 22:10 WIB".
+  static String formatIndonesianDateTime(DateTime date) {
+    final monthName = _indonesianMonths[date.month - 1];
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '${date.day} $monthName ${date.year}, $hour:$minute WIB';
+  }
+
+  /// Menyelesaikan nama pelanggan dari AuthService lokal atau Firestore `users/{userId}`.
+  static Future<String> resolveCustomerName(Order order) async {
+    final auth = AuthService();
+    for (final user in auth.allUsers) {
+      if (user.id == order.userId && user.name.trim().isNotEmpty) {
+        return user.name.trim();
+      }
+    }
+
+    final current = auth.currentUser;
+    if (current != null &&
+        current.id == order.userId &&
+        current.name.trim().isNotEmpty) {
+      return current.name.trim();
+    }
+
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(order.userId)
+            .get();
+        final name = doc.data()?['name']?.toString().trim();
+        if (name != null && name.isNotEmpty) {
+          return name;
+        }
+      }
+    } catch (e) {
+      debugPrint('ReceiptPdfService resolveCustomerName notice: $e');
+    }
+
+    return order.userId.isNotEmpty ? order.userId : 'Pelanggan ApoteKita';
+  }
+
+  static Future<Uint8List?> _tryLoadLogoBytes() async {
+    try {
+      final data = await rootBundle.load('assets/logo/app_icon.png');
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Menghasilkan byte dokumen PDF struk transaksi untuk [order].
+  static Future<Uint8List> buildReceiptPdfBytes(
+    Order order, {
+    String? customerName,
+    Uint8List? logoBytes,
+    bool loadAssetLogo = true,
+    bool compress = true,
+  }) async {
+    final resolvedCustomer = (customerName != null && customerName.trim().isNotEmpty)
+        ? customerName.trim()
+        : await resolveCustomerName(order);
+    final resolvedLogo =
+        logoBytes ?? (loadAssetLogo ? await _tryLoadLogoBytes() : null);
+
+    final doc = pw.Document(
+      title: 'Struk Transaksi ${order.id}',
+      author: 'ApoteKita',
+      compress: compress,
+    );
+
+    final brandGreen = PdfColor.fromHex('#00B14F');
+    final brandCyan = PdfColor.fromHex('#009EB5');
+    final darkText = PdfColor.fromHex('#1E293B');
+    final mutedText = PdfColor.fromHex('#64748B');
+    final borderGrey = PdfColor.fromHex('#CBD5E1');
+    final lightBg = PdfColor.fromHex('#F8FAFC');
+
+    final formattedDate = formatIndonesianDateTime(order.createdAt);
+    final formattedShipping =
+        order.shippingCost == 0 ? 'Rp0 (Gratis)' : formatRupiah(order.shippingCost);
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (context) => [
+          // Header Logo + Nama ApoteKita
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: pw.BoxDecoration(
+              color: lightBg,
+              borderRadius: pw.BorderRadius.circular(10),
+              border: pw.Border.all(color: borderGrey),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Row(
+                  children: [
+                    if (resolvedLogo != null)
+                      pw.Container(
+                        width: 44,
+                        height: 44,
+                        margin: const pw.EdgeInsets.only(right: 12),
+                        child: pw.Image(pw.MemoryImage(resolvedLogo)),
+                      )
+                    else
+                      pw.Container(
+                        width: 44,
+                        height: 44,
+                        margin: const pw.EdgeInsets.only(right: 12),
+                        alignment: pw.Alignment.center,
+                        decoration: pw.BoxDecoration(
+                          color: brandGreen,
+                          borderRadius: pw.BorderRadius.circular(10),
+                        ),
+                        child: pw.Text(
+                          'AK',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Row(
+                          children: [
+                            pw.Text(
+                              'Apote',
+                              style: pw.TextStyle(
+                                fontSize: 20,
+                                fontWeight: pw.FontWeight.bold,
+                                color: brandGreen,
+                              ),
+                            ),
+                            pw.Text(
+                              'Kita',
+                              style: pw.TextStyle(
+                                fontSize: 20,
+                                fontWeight: pw.FontWeight.bold,
+                                color: brandCyan,
+                              ),
+                            ),
+                          ],
+                        ),
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          'Struk Pembelian Obat & Layanan Kesehatan',
+                          style: pw.TextStyle(fontSize: 10, color: mutedText),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      'BUKTI TRANSAKSI',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                        color: brandGreen,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      order.id,
+                      style: pw.TextStyle(
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: darkText,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 18),
+
+          // Informasi Transaksi & Pelanggan
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              borderRadius: pw.BorderRadius.circular(8),
+              border: pw.Border.all(color: borderGrey),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _infoRow('Nomor Pesanan', order.id, darkText, mutedText, boldValue: true),
+                pw.SizedBox(height: 6),
+                _infoRow('Tanggal Transaksi', formattedDate, darkText, mutedText),
+                pw.SizedBox(height: 6),
+                _infoRow('Nama Pelanggan', resolvedCustomer, darkText, mutedText, boldValue: true),
+                pw.SizedBox(height: 6),
+                _infoRow('Metode Pengambilan', order.pickupMethod.label, darkText, mutedText),
+                if (order.deliveryAddress != null &&
+                    order.deliveryAddress!.trim().isNotEmpty) ...[
+                  pw.SizedBox(height: 6),
+                  _infoRow('Alamat Pengiriman', order.deliveryAddress!, darkText, mutedText),
+                ],
+                pw.SizedBox(height: 6),
+                _infoRow('Metode Pembayaran', order.paymentMethod.label, darkText, mutedText),
+                pw.SizedBox(height: 6),
+                _infoRow('Status Pembayaran', order.paymentStatus.label, darkText, mutedText, boldValue: true),
+                pw.SizedBox(height: 6),
+                _infoRow('Status Pesanan', order.orderStatus.label, darkText, mutedText),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 18),
+
+          pw.Text(
+            'Rincian Item Pesanan',
+            style: pw.TextStyle(
+              fontSize: 13,
+              fontWeight: pw.FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          pw.SizedBox(height: 8),
+
+          // Tabel Item (Qty, Harga, Subtotal)
+          pw.TableHelper.fromTextArray(
+            border: pw.TableBorder.all(color: borderGrey, width: 0.7),
+            headerDecoration: pw.BoxDecoration(color: lightBg),
+            headerStyle: pw.TextStyle(
+              fontWeight: pw.FontWeight.bold,
+              fontSize: 10,
+              color: darkText,
+            ),
+            cellStyle: pw.TextStyle(fontSize: 10, color: darkText),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            columnWidths: {
+              0: const pw.FlexColumnWidth(3.4),
+              1: const pw.FlexColumnWidth(0.9),
+              2: const pw.FlexColumnWidth(1.6),
+              3: const pw.FlexColumnWidth(1.8),
+            },
+            cellAlignments: {
+              0: pw.Alignment.centerLeft,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerRight,
+              3: pw.Alignment.centerRight,
+            },
+            headers: const ['Nama Obat / Produk', 'Qty', 'Harga Satuan', 'Subtotal'],
+            data: order.items.map((item) {
+              final unitInfo = item.unit.isNotEmpty ? ' (${item.unit})' : '';
+              return [
+                '${item.medicineName}$unitInfo',
+                '${item.quantity}',
+                formatRupiah(item.price),
+                formatRupiah(item.subtotal),
+              ];
+            }).toList(),
+          ),
+
+          pw.SizedBox(height: 16),
+
+          // Ringkasan Biaya
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              color: lightBg,
+              borderRadius: pw.BorderRadius.circular(8),
+              border: pw.Border.all(color: borderGrey),
+            ),
+            child: pw.Column(
+              children: [
+                _summaryRow('Subtotal Produk', formatRupiah(order.subtotal), darkText),
+                pw.SizedBox(height: 6),
+                _summaryRow('Ongkos Kirim', formattedShipping, darkText),
+                pw.Divider(color: borderGrey, height: 16),
+                _summaryRow(
+                  'TOTAL PEMBAYARAN',
+                  formatRupiah(order.total),
+                  brandGreen,
+                  isBold: true,
+                  fontSize: 13,
+                ),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 22),
+
+          pw.Center(
+            child: pw.Text(
+              'Terima kasih telah mempercayakan kebutuhan kesehatan Anda kepada ApoteKita.',
+              style: pw.TextStyle(
+                fontSize: 10,
+                color: mutedText,
+                fontStyle: pw.FontStyle.italic,
+              ),
+              textAlign: pw.TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return doc.save();
+  }
+
+  static pw.Widget _infoRow(
+    String label,
+    String value,
+    PdfColor darkText,
+    PdfColor mutedText, {
+    bool boldValue = false,
+  }) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(
+          width: 140,
+          child: pw.Text(
+            label,
+            style: pw.TextStyle(fontSize: 10.5, color: mutedText),
+          ),
+        ),
+        pw.Text(': ', style: pw.TextStyle(fontSize: 10.5, color: mutedText)),
+        pw.Expanded(
+          child: pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 10.5,
+              color: darkText,
+              fontWeight: boldValue ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _summaryRow(
+    String label,
+    String value,
+    PdfColor valueColor, {
+    bool isBold = false,
+    double fontSize = 11,
+  }) {
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontSize: fontSize,
+            fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+        pw.Text(
+          value,
+          style: pw.TextStyle(
+            fontSize: fontSize,
+            color: valueColor,
+            fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Mengunduh (Web Chrome) atau membuka dialog cetak/simpan PDF (Android/Desktop) untuk struk [order].
+  static Future<void> downloadOrPrintReceipt(Order order) async {
+    final bytes = await buildReceiptPdfBytes(order);
+    final fileName = 'Struk_${order.id}.pdf';
+
+    if (kIsWeb) {
+      // Di Web (Chrome), sharePdf langsung mengunduh file PDF; fallback ke layoutPdf jika diperlukan.
+      final shared = await Printing.sharePdf(
+        bytes: bytes,
+        filename: fileName,
+      );
+      if (!shared) {
+        await Printing.layoutPdf(
+          onLayout: (_) async => bytes,
+          name: fileName,
+        );
+      }
+      return;
+    }
+
+    // Di Android / mobile, layoutPdf membuka preview PDF bawaan dengan opsi Save as PDF & Print.
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: fileName,
+    );
+  }
+}

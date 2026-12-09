@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:apotek_kita/data/education_data.dart';
@@ -14,6 +15,7 @@ import 'package:apotek_kita/screens/user/cart_screen.dart';
 import 'package:apotek_kita/screens/user/checkout_screen.dart';
 import 'package:apotek_kita/screens/user/education_screen.dart';
 import 'package:apotek_kita/screens/user/medicine_detail_screen.dart';
+import 'package:apotek_kita/screens/user/order_detail_screen.dart';
 import 'package:apotek_kita/screens/user/orders_screen.dart';
 import 'package:apotek_kita/services/article_service.dart';
 import 'package:apotek_kita/services/auth_service.dart';
@@ -22,7 +24,9 @@ import 'package:apotek_kita/services/consultation_service.dart';
 import 'package:apotek_kita/services/interaction_service.dart';
 import 'package:apotek_kita/services/medicine_service.dart';
 import 'package:apotek_kita/services/order_service.dart';
+import 'package:apotek_kita/services/receipt_pdf_service.dart';
 import 'package:apotek_kita/utils/allergy_checker.dart';
+import 'package:apotek_kita/widgets/order_widgets.dart';
 
 void main() {
   testWidgets('ApoteKitaApp renders LoginScreen when logged out',
@@ -810,6 +814,123 @@ void main() {
         cart.clearCart();
         await auth.logout();
       });
+    });
+  });
+
+  group('Receipt PDF Generation & UI Buttons', () {
+    test('ReceiptPdfService formats Indonesian date and embeds exact order totals',
+        () async {
+      final order = Order(
+        id: 'ORD-TEST-PDF-01',
+        userId: 'dev-001',
+        items: [
+          CartItem(
+            medicineId: 'med-001',
+            medicineName: 'Paracetamol 500 mg',
+            genericName: 'Paracetamol',
+            price: 15000,
+            imageIcon: 'pill',
+            unit: 'Strip @10 Tablet',
+            stock: 50,
+            quantity: 2,
+          ),
+        ],
+        subtotal: 30000,
+        shippingCost: 10000,
+        total: 40000,
+        pickupMethod: PickupMethod.delivery,
+        deliveryAddress: 'Jl. Kesehatan No. 10, Medan',
+        paymentMethod: PaymentMethod.bankTransfer,
+        paymentStatus: PaymentStatus.paid,
+        orderStatus: OrderStatus.completed,
+        createdAt: DateTime(2026, 12, 9, 22, 10),
+      );
+
+      expect(
+        ReceiptPdfService.formatIndonesianDateTime(order.createdAt),
+        '9 Desember 2026, 22:10 WIB',
+      );
+
+      final bytes = await ReceiptPdfService.buildReceiptPdfBytes(
+        order,
+        customerName: 'Jordan Michael',
+        loadAssetLogo: false,
+        compress: false,
+      );
+
+      expect(bytes.length, greaterThan(500));
+      final pdfText = utf8.decode(bytes, allowMalformed: true);
+      expect(pdfText.startsWith('%PDF-'), isTrue);
+      // Hapus pembungkus kerning array PDF agar frasa utuh dapat dicek langsung
+      final normalizedPdfText =
+          pdfText.replaceAll(RegExp(r'\)-?\d+(?:\.\d+)?\('), '');
+      expect(normalizedPdfText.contains('ORD-TEST-PDF-01'), isTrue);
+      expect(normalizedPdfText.contains('Desember'), isTrue);
+      expect(normalizedPdfText.contains('2026'), isTrue);
+      expect(normalizedPdfText.contains('Jordan'), isTrue);
+      expect(normalizedPdfText.contains('Michael'), isTrue);
+      expect(normalizedPdfText.contains('Paracetamol'), isTrue);
+      expect(normalizedPdfText.contains(formatRupiah(30000)), isTrue);
+      expect(normalizedPdfText.contains(formatRupiah(10000)), isTrue);
+      expect(normalizedPdfText.contains(formatRupiah(order.total)), isTrue);
+      expect(normalizedPdfText.contains('Transfer'), isTrue);
+      expect(normalizedPdfText.contains('Lunas'), isTrue);
+    });
+
+    testWidgets(
+        'Unduh Struk button appears on OrderDetailScreen for user and staff',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+      });
+
+      final targetOrder = orderService.userOrders.first;
+
+      // 1. User OrderDetailScreen menampilkan tombol Unduh Struk & total yang sama
+      await tester.pumpWidget(
+        MaterialApp(home: OrderDetailScreen(orderId: targetOrder.id)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(OutlinedButton, 'Unduh Struk'), findsOneWidget);
+      expect(find.text(formatRupiah(targetOrder.total)), findsWidgets);
+
+      // 2. Staf (Pegawai) membuka OrderDetailScreen -> tombol Unduh Struk tampil
+      await tester.runAsync(() async {
+        await auth.logout();
+        await auth.login(email: 'pegawai@apotekkita.com', password: '123456');
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: OrderDetailScreen(orderId: targetOrder.id)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(OutlinedButton, 'Unduh Struk'), findsOneWidget);
+      expect(find.text(formatRupiah(targetOrder.total)), findsWidgets);
+
+      // 3. Staf (Admin) melihat tombol compact Unduh Struk pada kartu transaksi
+      await tester.runAsync(() async {
+        await auth.logout();
+        await auth.login(email: 'admin@apotekkita.com', password: '123456');
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: DownloadReceiptButton(order: targetOrder, compact: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Unduh Struk'), findsOneWidget);
+
+      await tester.runAsync(() => auth.logout());
     });
   });
 }

@@ -603,6 +603,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
                 const SizedBox(height: 16),
 
+                // ── Unduh / Cetak Struk PDF ─────────────────────────────────
+                DownloadReceiptButton(order: order),
+
+                const SizedBox(height: 16),
+
                 // ── Section 6: Batalkan Pesanan / Laporkan Masalah ──────────
                 if (order.orderStatus == OrderStatus.pending ||
                     order.orderStatus == OrderStatus.processing) ...[
