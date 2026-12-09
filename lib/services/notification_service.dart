@@ -174,14 +174,14 @@ class NotificationService extends ChangeNotifier {
 
     if (_isFirebaseReady) {
       try {
-        final usersSnap = await FirebaseFirestore.instance
-            .collection('users')
+        final staffSnap = await FirebaseFirestore.instance
+            .collection('staff_recipients')
             .where('role', whereIn: ['admin', 'pegawai']).get();
-        for (final doc in usersSnap.docs) {
+        for (final doc in staffSnap.docs) {
           recipientIds.add(doc.id);
         }
       } catch (e) {
-        debugPrint('NotificationService fetch admin/pegawai notice: $e');
+        debugPrint('NotificationService fetch staff_recipients notice: $e');
       }
     }
 

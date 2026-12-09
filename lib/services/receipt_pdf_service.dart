@@ -34,6 +34,20 @@ class ReceiptPdfService {
     return '${date.day} $monthName ${date.year}, $hour:$minute WIB';
   }
 
+  /// Menormalkan karakter non-ASCII umum agar kompatibel dengan font bawaan PDF Helvetica.
+  static String sanitizePdfText(String input) {
+    return input
+        .replaceAll('\u2013', '-') // en-dash
+        .replaceAll('\u2014', '-') // em-dash
+        .replaceAll('\u2022', '-') // bullet
+        .replaceAll('\u00A0', ' ') // non-breaking space
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll(RegExp(r'[^\x20-\x7E\n]'), '');
+  }
+
   /// Menyelesaikan nama pelanggan dari AuthService lokal atau Firestore `users/{userId}`.
   static Future<String> resolveCustomerName(Order order) async {
     final auth = AuthService();
@@ -104,9 +118,11 @@ class ReceiptPdfService {
     final borderGrey = PdfColor.fromHex('#CBD5E1');
     final lightBg = PdfColor.fromHex('#F8FAFC');
 
-    final formattedDate = formatIndonesianDateTime(order.createdAt);
+    final formattedDate = sanitizePdfText(formatIndonesianDateTime(order.createdAt));
     final formattedShipping =
         order.shippingCost == 0 ? 'Rp0 (Gratis)' : formatRupiah(order.shippingCost);
+    final safeOrderId = sanitizePdfText(order.id);
+    final safeCustomer = sanitizePdfText(resolvedCustomer);
 
     doc.addPage(
       pw.MultiPage(
@@ -198,7 +214,7 @@ class ReceiptPdfService {
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      order.id,
+                      safeOrderId,
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -223,24 +239,24 @@ class ReceiptPdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                _infoRow('Nomor Pesanan', order.id, darkText, mutedText, boldValue: true),
+                _infoRow('Nomor Pesanan', safeOrderId, darkText, mutedText, boldValue: true),
                 pw.SizedBox(height: 6),
                 _infoRow('Tanggal Transaksi', formattedDate, darkText, mutedText),
                 pw.SizedBox(height: 6),
-                _infoRow('Nama Pelanggan', resolvedCustomer, darkText, mutedText, boldValue: true),
+                _infoRow('Nama Pelanggan', safeCustomer, darkText, mutedText, boldValue: true),
                 pw.SizedBox(height: 6),
-                _infoRow('Metode Pengambilan', order.pickupMethod.label, darkText, mutedText),
+                _infoRow('Metode Pengambilan', sanitizePdfText(order.pickupMethod.label), darkText, mutedText),
                 if (order.deliveryAddress != null &&
                     order.deliveryAddress!.trim().isNotEmpty) ...[
                   pw.SizedBox(height: 6),
-                  _infoRow('Alamat Pengiriman', order.deliveryAddress!, darkText, mutedText),
+                  _infoRow('Alamat Pengiriman', sanitizePdfText(order.deliveryAddress!), darkText, mutedText),
                 ],
                 pw.SizedBox(height: 6),
-                _infoRow('Metode Pembayaran', order.paymentMethod.label, darkText, mutedText),
+                _infoRow('Metode Pembayaran', sanitizePdfText(order.paymentMethod.label), darkText, mutedText),
                 pw.SizedBox(height: 6),
-                _infoRow('Status Pembayaran', order.paymentStatus.label, darkText, mutedText, boldValue: true),
+                _infoRow('Status Pembayaran', sanitizePdfText(order.paymentStatus.label), darkText, mutedText, boldValue: true),
                 pw.SizedBox(height: 6),
-                _infoRow('Status Pesanan', order.orderStatus.label, darkText, mutedText),
+                _infoRow('Status Pesanan', sanitizePdfText(order.orderStatus.label), darkText, mutedText),
               ],
             ),
           ),
@@ -282,9 +298,11 @@ class ReceiptPdfService {
             },
             headers: const ['Nama Obat / Produk', 'Qty', 'Harga Satuan', 'Subtotal'],
             data: order.items.map((item) {
-              final unitInfo = item.unit.isNotEmpty ? ' (${item.unit})' : '';
+              final unitInfo = item.unit.isNotEmpty
+                  ? ' (${sanitizePdfText(item.unit)})'
+                  : '';
               return [
-                '${item.medicineName}$unitInfo',
+                '${sanitizePdfText(item.medicineName)}$unitInfo',
                 '${item.quantity}',
                 formatRupiah(item.price),
                 formatRupiah(item.subtotal),

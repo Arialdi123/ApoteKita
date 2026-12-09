@@ -321,29 +321,34 @@ class _AdminReportTab extends StatelessWidget {
                       ..sort((a, b) => a.stock.compareTo(b.stock)))
                     .take(4)
                     .map(
-                      (m) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
+                      (m) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
                           color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: ListTile(
-                          dense: true,
-                          title: Text(
-                            m.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: AppColors.border),
                           ),
-                          subtitle: Text('${m.category} • ${m.formattedPrice}'),
-                          trailing: Text(
-                            'Stok: ${m.stock}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color:
-                                  m.stock <= 20 ? AppColors.error : AppColors.green,
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            dense: true,
+                            title: Text(
+                              m.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
                             ),
+                            subtitle: Text('${m.category} • ${m.formattedPrice}'),
+                            trailing: Text(
+                              'Stok: ${m.stock}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: m.stock <= 20
+                                    ? AppColors.error
+                                    : AppColors.green,
+                              ),
+                            ),
+                            onTap: () => onSwitchTab(1),
                           ),
-                          onTap: () => onSwitchTab(1),
                         ),
                       ),
                     ),

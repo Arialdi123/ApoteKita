@@ -234,38 +234,41 @@ class _PegawaiOverviewTab extends StatelessWidget {
                         o.orderStatus != OrderStatus.cancelled)
                     .take(5)
                     .map(
-                      (o) => Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
+                      (o) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Material(
                           color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor:
-                                o.orderStatus.color.withValues(alpha: 0.12),
-                            child: Icon(
-                              o.pickupMethod.icon,
-                              color: o.orderStatus.color,
-                              size: 20,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: const BorderSide(color: AppColors.border),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  o.orderStatus.color.withValues(alpha: 0.12),
+                              child: Icon(
+                                o.pickupMethod.icon,
+                                color: o.orderStatus.color,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          title: Text(
-                            '${o.id} • ${formatRupiah(o.total)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+                            title: Text(
+                              '${o.id} • ${formatRupiah(o.total)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
+                            subtitle: Text(
+                              '${o.pickupMethod.label} • ${o.orderStatus.label}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => onSwitchTab(1),
                           ),
-                          subtitle: Text(
-                            '${o.pickupMethod.label} • ${o.orderStatus.label}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => onSwitchTab(1),
                         ),
                       ),
                     ),
