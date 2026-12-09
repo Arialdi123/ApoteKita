@@ -189,5 +189,21 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+
+    // ─── 7. Koleksi articles ─────────────────────────────────────────────────
+    // - Semua user login boleh membaca artikel edukasi.
+    // - Tambah, ubah, dan hapus artikel hanya boleh dilakukan admin.
+    match /articles/{articleId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── 8. Koleksi drug_interactions ────────────────────────────────────────
+    // - Semua user login boleh membaca data interaksi obat.
+    // - Tambah, ubah, dan hapus data interaksi obat hanya boleh dilakukan admin.
+    match /drug_interactions/{interactionId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
   }
 }

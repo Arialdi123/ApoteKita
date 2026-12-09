@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../models/medicine.dart';
 import '../../data/interaction_data.dart';
+import '../../services/interaction_service.dart';
 import '../../services/medicine_service.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/app_widgets.dart';
@@ -62,7 +63,8 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
     setState(() => _isChecking = true);
     await Future.delayed(const Duration(milliseconds: 800));
 
-    final result = findInteraction(_medicine1!.id, _medicine2!.id);
+    final result =
+        InteractionService().findInteraction(_medicine1!.id, _medicine2!.id);
     if (!mounted) return;
     setState(() {
       _interactionResult = result;
@@ -378,11 +380,15 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
       case InteractionLevel.caution:
         color = AppColors.amber;
         icon = Icons.warning_rounded;
-        statusLabel = 'Perlu Perhatian';
+        statusLabel = 'Interaksi Ringan (Perlu Perhatian)';
       case InteractionLevel.moderate:
+        color = const Color(0xFFEA580C);
+        icon = Icons.warning_amber_rounded;
+        statusLabel = 'Interaksi Sedang';
+      case InteractionLevel.severe:
         color = AppColors.error;
         icon = Icons.dangerous_rounded;
-        statusLabel = 'Potensi Interaksi Berbahaya';
+        statusLabel = 'Interaksi Berat';
     }
 
     return Container(

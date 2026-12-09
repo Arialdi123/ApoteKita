@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:apotek_kita/data/education_data.dart';
+import 'package:apotek_kita/data/interaction_data.dart';
 import 'package:apotek_kita/main.dart';
 import 'package:apotek_kita/models/cart_item.dart';
 import 'package:apotek_kita/models/consultation.dart';
 import 'package:apotek_kita/models/medicine.dart';
 import 'package:apotek_kita/models/order.dart';
 import 'package:apotek_kita/models/user.dart';
+import 'package:apotek_kita/screens/admin/admin_content_tab.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
 import 'package:apotek_kita/screens/user/cart_screen.dart';
 import 'package:apotek_kita/screens/user/checkout_screen.dart';
+import 'package:apotek_kita/screens/user/education_screen.dart';
 import 'package:apotek_kita/screens/user/medicine_detail_screen.dart';
 import 'package:apotek_kita/screens/user/orders_screen.dart';
+import 'package:apotek_kita/services/article_service.dart';
 import 'package:apotek_kita/services/auth_service.dart';
 import 'package:apotek_kita/services/cart_service.dart';
 import 'package:apotek_kita/services/consultation_service.dart';
+import 'package:apotek_kita/services/interaction_service.dart';
 import 'package:apotek_kita/services/medicine_service.dart';
 import 'package:apotek_kita/services/order_service.dart';
 import 'package:apotek_kita/utils/allergy_checker.dart';
@@ -630,6 +636,177 @@ void main() {
       );
 
       await tester.runAsync(() async {
+        cart.clearCart();
+        await auth.logout();
+      });
+    });
+  });
+
+  group('Articles, Drug Interactions & Cart Auto-Check', () {
+    test('ArticleService & InteractionService preserve seeded data and support CRUD',
+        () async {
+      final articleService = ArticleService();
+      final interactionService = InteractionService();
+
+      // Data lama (fallback lokal) tetap tersedia
+      expect(articleService.articles.length, greaterThanOrEqualTo(8));
+      expect(interactionService.interactions.length, greaterThanOrEqualTo(8));
+
+      // Round-trip serialization
+      final artSample = articleService.articles.first;
+      final artFromMap =
+          EducationArticle.fromMap(artSample.toMap(), docId: artSample.id);
+      expect(artFromMap.title, artSample.title);
+      expect(artFromMap.category, artSample.category);
+
+      final intSample = interactionService.interactions.first;
+      final intFromMap =
+          DrugInteraction.fromMap(intSample.toMap(), docId: intSample.resolvedId);
+      expect(intFromMap.medicine1Id, intSample.medicine1Id);
+      expect(intFromMap.level, intSample.level);
+      expect(InteractionLevelX.fromKey('berat'), InteractionLevel.severe);
+      expect(InteractionLevel.severe.severityLabel, 'Berat');
+
+      // CRUD Artikel
+      final addedArt = await articleService.addArticle(
+        const EducationArticle(
+          id: '',
+          title: 'Artikel Uji Admin',
+          category: 'Panduan Obat',
+          summary: 'Ringkasan uji',
+          content: 'Konten lengkap uji',
+          datePublished: '9 Desember 2026',
+          iconName: 'medication',
+        ),
+      );
+      expect(articleService.getArticleByIdSync(addedArt.id)?.title,
+          'Artikel Uji Admin');
+      await articleService.updateArticle(
+        addedArt.copyWith(title: 'Artikel Uji Admin Edited'),
+      );
+      expect(articleService.getArticleByIdSync(addedArt.id)?.title,
+          'Artikel Uji Admin Edited');
+      await articleService.deleteArticle(addedArt.id);
+      expect(articleService.getArticleByIdSync(addedArt.id), isNull);
+
+      // CRUD Interaksi
+      final addedInt = await interactionService.addInteraction(
+        const DrugInteraction(
+          id: 'int-test-severe',
+          medicine1Id: 'med-007',
+          medicine2Id: 'med-014',
+          level: InteractionLevel.severe,
+          description: 'Simulasi interaksi berat',
+          recommendation: 'Hindari penggunaan bersamaan',
+        ),
+      );
+      expect(
+        interactionService.findInteraction('med-014', 'med-007')?.level,
+        InteractionLevel.severe,
+      );
+      await interactionService.updateInteraction(
+        addedInt.copyWith(level: InteractionLevel.caution),
+      );
+      expect(
+        interactionService.findInteraction('med-007', 'med-014')?.level,
+        InteractionLevel.caution,
+      );
+      await interactionService.deleteInteraction(addedInt.resolvedId);
+      expect(
+        interactionService.findInteraction('med-007', 'med-014'),
+        isNull,
+      );
+    });
+
+    testWidgets(
+        'Admin adds article in AdminContentTab and it appears in user EducationScreen',
+        (WidgetTester tester) async {
+      final articleService = ArticleService();
+
+      // Render EducationScreen user terlebih dahulu
+      await tester.pumpWidget(const MaterialApp(home: EducationScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Tips Baru Dari Admin'), findsNothing);
+
+      // Admin menambah artikel
+      final created = await tester.runAsync(
+        () => articleService.addArticle(
+          const EducationArticle(
+            id: '',
+            title: 'Tips Baru Dari Admin',
+            category: 'Panduan Obat',
+            summary: 'Artikel baru untuk user.',
+            content: 'Isi artikel baru.',
+            datePublished: '9 Desember 2026',
+            iconName: 'medication',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Artikel langsung muncul di layar Edukasi user
+      expect(find.text('Tips Baru Dari Admin'), findsOneWidget);
+
+      // Render AdminContentTab untuk memastikan tab Artikel & Interaksi tampil
+      await tester.pumpWidget(const MaterialApp(home: AdminContentTab()));
+      await tester.pumpAndSettle();
+      expect(find.text('Artikel Edukasi'), findsOneWidget);
+      expect(find.text('Interaksi Obat'), findsOneWidget);
+      expect(find.text('Tips Baru Dari Admin'), findsOneWidget);
+
+      await tester.runAsync(() => articleService.deleteArticle(created!.id));
+    });
+
+    testWidgets(
+        'CartScreen automatically detects and warns on drug interactions (ringan/sedang/berat)',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final cart = CartService();
+      final medService = MedicineService();
+      final interactionService = InteractionService();
+
+      final paracetamol = medService.getMedicineByIdSync('med-001')!;
+      final ibuprofen = medService.getMedicineByIdSync('med-002')!;
+      final bodrex = medService.getMedicineByIdSync('med-020')!;
+      final vitC = medService.getMedicineByIdSync('med-007')!;
+
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        await auth.updateCurrentUserAllergies(const []);
+        cart.clearCart();
+        // Tambahkan 2 obat berinteraksi:
+        // med-001 + med-020 (Sedang) & med-001 + med-002 (Ringan)
+        // serta med-007 (tidak berinteraksi dengan med-001 -> tidak tampil)
+        cart.addToCart(paracetamol);
+        cart.addToCart(bodrex);
+        cart.addToCart(ibuprofen);
+        cart.addToCart(vitC);
+      });
+
+      // Tambahkan juga interaksi berat sementara agar ketiga tingkat teruji
+      final severeRule = await tester.runAsync(
+        () => interactionService.addInteraction(
+          const DrugInteraction(
+            id: 'int-test-cart-severe',
+            medicine1Id: 'med-002',
+            medicine2Id: 'med-020',
+            level: InteractionLevel.severe,
+            description: 'Kombinasi uji interaksi berat.',
+            recommendation: 'Jangan dikombinasikan.',
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(const MaterialApp(home: CartScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Peringatan Interaksi Obat (3)'), findsOneWidget);
+      expect(find.text('Tingkat: Berat'), findsOneWidget);
+      expect(find.text('Tingkat: Sedang'), findsOneWidget);
+      expect(find.text('Tingkat: Ringan'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await interactionService.deleteInteraction(severeRule!.resolvedId);
         cart.clearCart();
         await auth.logout();
       });

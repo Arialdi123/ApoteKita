@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
+import '../../services/article_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/medicine_service.dart';
 import '../../models/medicine.dart';
-import '../../data/education_data.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
@@ -498,36 +498,42 @@ class _BerandaTabState extends State<_BerandaTab> {
   }
 
   Widget _buildEducationSection() {
-    // Ambil 3 artikel terbaru
-    final articles = dummyArticles.take(3).toList();
+    final articleService = ArticleService();
 
-    return Column(
-      children: [
-        SizedBox(
-          height: 140,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: articles.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final art = articles[i];
-              return EducationCard(
-                id: art.id,
-                title: art.title,
-                category: art.category,
-                summary: art.summary,
-                datePublished: art.datePublished,
-                iconName: art.iconName,
-                compact: true,
-                onTap: () => Navigator.of(context).pushNamed(
-                  AppRoutes.articleDetail,
-                  arguments: art.id,
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+    return ListenableBuilder(
+      listenable: articleService,
+      builder: (context, _) {
+        final articles = articleService.articles.take(3).toList();
+
+        return Column(
+          children: [
+            SizedBox(
+              height: 140,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: articles.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, i) {
+                  final art = articles[i];
+                  return EducationCard(
+                    id: art.id,
+                    title: art.title,
+                    category: art.category,
+                    summary: art.summary,
+                    datePublished: art.datePublished,
+                    iconName: art.iconName,
+                    compact: true,
+                    onTap: () => Navigator.of(context).pushNamed(
+                      AppRoutes.articleDetail,
+                      arguments: art.id,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
