@@ -30,6 +30,7 @@ import 'screens/user/checkout_screen.dart';
 import 'screens/user/order_success_screen.dart';
 import 'screens/user/orders_screen.dart';
 import 'screens/user/order_detail_screen.dart';
+import 'screens/notifications/notifications_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'services/article_service.dart';
@@ -108,6 +109,7 @@ class ApoteKitaApp extends StatelessWidget {
         AppRoutes.cart: (_) => const CartScreen(),
         AppRoutes.checkout: (_) => const CheckoutScreen(),
         AppRoutes.orders: (_) => const OrdersScreen(),
+        AppRoutes.notifications: (_) => const NotificationsScreen(),
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {

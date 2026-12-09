@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
@@ -5,6 +6,7 @@ import '../models/medicine.dart';
 import '../models/cart_item.dart';
 import '../models/order.dart';
 import '../data/medicine_data.dart';
+import 'notification_service.dart';
 
 /// Exception ketika stok salah satu obat tidak mencukupi saat checkout.
 class InsufficientStockException implements Exception {
@@ -64,9 +66,18 @@ class MedicineService extends ChangeNotifier {
   /// Daftar obat di memori yang selalu sinkron untuk UI reaktif
   List<Medicine> get medicinesList => List.unmodifiable(_medicines);
 
+  static const int lowStockThreshold = 20;
+
   /// Obat dengan stok menipis (<= 20)
   List<Medicine> get lowStockMedicines =>
-      _medicines.where((m) => m.stock <= 20).toList();
+      _medicines.where((m) => m.stock <= lowStockThreshold).toList();
+
+  void _notifyIfLowStock(Medicine updated, {int? previousStock}) {
+    if (updated.stock <= lowStockThreshold &&
+        (previousStock == null || updated.stock != previousStock)) {
+      unawaited(NotificationService().notifyLowStockForAdminsAndStaff(updated));
+    }
+  }
 
   Future<void> initFirestoreSync() async {
     final ref = _medicinesRef;
@@ -197,12 +208,14 @@ class MedicineService extends ChangeNotifier {
 
   Future<void> updateMedicine(Medicine updated) async {
     final idx = _medicines.indexWhere((m) => m.id == updated.id);
+    final prevStock = idx != -1 ? _medicines[idx].stock : null;
     if (idx != -1) {
       _medicines[idx] = updated;
     } else {
       _medicines.insert(0, updated);
     }
     notifyListeners();
+    _notifyIfLowStock(updated, previousStock: prevStock);
 
     final ref = _medicinesRef;
     if (ref != null) {
@@ -222,12 +235,14 @@ class MedicineService extends ChangeNotifier {
     if (idx == -1) return;
 
     final current = _medicines[idx];
+    final prevStock = current.stock;
     final updated = Medicine.fromMap({
       ...current.toMap(),
       'stock': safeStock,
     });
     _medicines[idx] = updated;
     notifyListeners();
+    _notifyIfLowStock(updated, previousStock: prevStock);
 
     final ref = _medicinesRef;
     if (ref != null) {
@@ -321,11 +336,23 @@ class MedicineService extends ChangeNotifier {
       });
 
       // Sinkronkan state lokal hanya setelah transaksi Firestore berhasil commit
+      final prevStocks = <String, int>{};
+      for (final medId in updatedStocks.keys) {
+        final m = getMedicineByIdSync(medId);
+        if (m != null) prevStocks[medId] = m.stock;
+      }
       _applyLocalStockMap(updatedStocks);
+      for (final entry in updatedStocks.entries) {
+        final med = getMedicineByIdSync(entry.key);
+        if (med != null) {
+          _notifyIfLowStock(med, previousStock: prevStocks[entry.key]);
+        }
+      }
       return;
     }
 
     // Fallback offline / unit test: tetap validasi semua item dulu (atomik all-or-nothing)
+    final prevLocalStocks = <String, int>{};
     final nextLocalStocks = <String, int>{};
     for (final entry in grouped.entries) {
       final idx = _medicines.indexWhere((m) => m.id == entry.key);
@@ -346,10 +373,17 @@ class MedicineService extends ChangeNotifier {
           availableStock: current.stock,
         );
       }
+      prevLocalStocks[entry.key] = current.stock;
       nextLocalStocks[entry.key] = current.stock - entry.value.quantity;
     }
 
     _applyLocalStockMap(nextLocalStocks);
+    for (final entry in nextLocalStocks.entries) {
+      final med = getMedicineByIdSync(entry.key);
+      if (med != null) {
+        _notifyIfLowStock(med, previousStock: prevLocalStocks[entry.key]);
+      }
+    }
   }
 
   /// Kembalikan stok obat saat pesanan dibatalkan menggunakan Firestore Transaction.

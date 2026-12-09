@@ -205,5 +205,26 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
+
+    // ─── 9. Koleksi notifications ────────────────────────────────────────────
+    // - Hanya pemilik notifikasi (userId == auth.uid) yang boleh membaca,
+    //   menandai sudah dibaca ('isRead'), atau menghapus notifikasinya.
+    // - Pengguna login / staf boleh membuat dokumen notifikasi in-app.
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasAll(['userId', 'title', 'body', 'type', 'isRead', 'createdAt']) &&
+        request.resource.data.userId is string &&
+        request.resource.data.isRead is bool;
+
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']) &&
+        request.resource.data.isRead is bool;
+
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
   }
 }

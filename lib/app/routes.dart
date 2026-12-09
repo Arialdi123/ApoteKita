@@ -32,6 +32,7 @@ class AppRoutes {
   static const String orderSuccess = '/order-success';
   static const String orders = '/orders';
   static const String orderDetail = '/order-detail';
+  static const String notifications = '/notifications';
 
   /// Tentukan rute beranda sesuai role pengguna.
   static String dashboardForRole(UserRole role) {

@@ -8,6 +8,7 @@ import '../../models/medicine.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/notification_bell_icon.dart';
 import 'catalog_screen.dart';
 import 'orders_screen.dart';
 import 'consultation_tab.dart';
@@ -171,11 +172,7 @@ class _BerandaTabState extends State<_BerandaTab> {
               ),
             ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.notifications_rounded,
-                    color: AppColors.textPrimary),
-                onPressed: () {},
-              ),
+              const NotificationBellIcon(),
               const CartBadgeIcon(),
               const SizedBox(width: 8),
             ],
