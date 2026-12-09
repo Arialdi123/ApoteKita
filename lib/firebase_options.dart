@@ -23,6 +23,7 @@ class DefaultFirebaseOptions {
     appId: '1:419520945853:web:apotekita',
     messagingSenderId: '419520945853',
     projectId: 'apotekita',
+    authDomain: 'apotekita.firebaseapp.com',
     storageBucket: 'apotekita.firebasestorage.app',
   );
 
