@@ -32,8 +32,10 @@ import 'screens/user/orders_screen.dart';
 import 'screens/user/order_detail_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'services/article_service.dart';
 import 'services/auth_service.dart';
 import 'services/consultation_service.dart';
+import 'services/interaction_service.dart';
 import 'services/medicine_service.dart';
 import 'services/order_service.dart';
 
@@ -62,8 +64,10 @@ void main() async {
     } else {
       await Firebase.initializeApp();
     }
-    // Otomatis isi & sinkronkan koleksi Firestore (medicines, users, orders, prescriptions, consultations)
+    // Otomatis isi & sinkronkan koleksi Firestore
     MedicineService().seedIfEmpty();
+    ArticleService().seedIfEmpty();
+    InteractionService().seedIfEmpty();
     AuthService().syncUsersFromFirestore();
     OrderService().seedIfEmpty();
     ConsultationService().seedIfEmpty();

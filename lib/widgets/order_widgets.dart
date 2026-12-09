@@ -104,18 +104,21 @@ class CartItemCard extends StatelessWidget {
   final CartItem item;
   final ValueChanged<int> onQuantityChanged;
   final VoidCallback onDelete;
+  final List<String> matchedAllergens;
 
   const CartItemCard({
     super.key,
     required this.item,
     required this.onQuantityChanged,
     required this.onDelete,
+    this.matchedAllergens = const [],
   });
 
   @override
   Widget build(BuildContext context) {
     final bool isMaxStock = item.quantity >= item.stock;
     final bool isMinQuantity = item.quantity <= 1;
+    final bool hasAllergyWarning = matchedAllergens.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -123,7 +126,12 @@ class CartItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: hasAllergyWarning
+              ? AppColors.error.withValues(alpha: 0.7)
+              : AppColors.border,
+          width: hasAllergyWarning ? 1.5 : 1,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -140,7 +148,7 @@ class CartItemCard extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: AppColors.green,
+              color: hasAllergyWarning ? AppColors.error : AppColors.green,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
@@ -156,15 +164,33 @@ class CartItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.medicineName,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.medicineName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (hasAllergyWarning) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message:
+                            'Berpotensi memicu alergi: ${matchedAllergens.join(', ')}',
+                        child: const Icon(
+                          Icons.warning_amber_rounded,
+                          color: AppColors.error,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -174,6 +200,25 @@ class CartItemCard extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (hasAllergyWarning) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Alergi: ${matchedAllergens.join(', ')}',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   formatRupiah(item.price),

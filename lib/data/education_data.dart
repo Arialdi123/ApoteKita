@@ -17,6 +17,52 @@ class EducationArticle {
     required this.datePublished,
     required this.iconName,
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'category': category,
+      'summary': summary,
+      'content': content,
+      'datePublished': datePublished,
+      'iconName': iconName,
+    };
+  }
+
+  factory EducationArticle.fromMap(Map<String, dynamic> map, {String? docId}) {
+    return EducationArticle(
+      id: (docId != null && docId.isNotEmpty)
+          ? docId
+          : (map['id']?.toString() ?? ''),
+      title: map['title']?.toString() ?? '',
+      category: map['category']?.toString() ?? 'Panduan Obat',
+      summary: map['summary']?.toString() ?? '',
+      content: map['content']?.toString() ?? '',
+      datePublished: map['datePublished']?.toString() ?? '',
+      iconName: map['iconName']?.toString() ?? 'article',
+    );
+  }
+
+  EducationArticle copyWith({
+    String? id,
+    String? title,
+    String? category,
+    String? summary,
+    String? content,
+    String? datePublished,
+    String? iconName,
+  }) {
+    return EducationArticle(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      summary: summary ?? this.summary,
+      content: content ?? this.content,
+      datePublished: datePublished ?? this.datePublished,
+      iconName: iconName ?? this.iconName,
+    );
+  }
 }
 
 const List<EducationArticle> dummyArticles = [

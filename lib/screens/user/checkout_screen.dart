@@ -6,6 +6,7 @@ import '../../services/cart_service.dart';
 import '../../services/order_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/medicine_service.dart';
+import '../../utils/allergy_checker.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman Checkout Pesanan
@@ -28,6 +29,73 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void dispose() {
     _addressController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleCheckoutTap() async {
+    if (_isSubmitting) return;
+    final cart = CartService();
+    if (cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keranjang belanja kosong.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final allergies = AuthService().currentUser?.allergies ?? const [];
+    final matches = AllergyChecker.checkCart(
+      cart.items,
+      allergies,
+      medicineLookup: MedicineService().getMedicineByIdSync,
+    );
+
+    if (matches.isNotEmpty) {
+      final matchedNames = AllergyChecker.uniqueMatchedAllergens(matches);
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          icon: const Icon(
+            Icons.warning_amber_rounded,
+            color: AppColors.error,
+            size: 40,
+          ),
+          title: const Text(
+            'Peringatan Alergi',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.error,
+            ),
+          ),
+          content: Text(
+            'Anda tercatat alergi terhadap ${matchedNames.join(', ')}. Tetap lanjut?',
+            textAlign: TextAlign.center,
+            style: const TextStyle(height: 1.45),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Tetap Lanjut'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+
+    _showConfirmationBottomSheet();
   }
 
   void _showConfirmationBottomSheet() {
@@ -586,7 +654,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
               // Button Konfirmasi
               ElevatedButton(
-                onPressed: _isSubmitting ? null : _showConfirmationBottomSheet,
+                onPressed: _isSubmitting ? null : _handleCheckoutTap,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.green,
                   disabledBackgroundColor:

@@ -4,9 +4,12 @@ import '../../app/routes.dart';
 import '../../models/user.dart';
 import '../../models/medicine.dart';
 import '../../models/order.dart';
+import '../../services/article_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/interaction_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/order_service.dart';
+import 'admin_content_tab.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
@@ -36,6 +39,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       const _AdminMedicineCrudTab(),
       const _AdminTransactionsTab(),
       const _AdminUsersManagementTab(),
+      const AdminContentTab(),
     ];
 
     return Scaffold(
@@ -66,6 +70,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             icon: Icons.manage_accounts_rounded,
             activeIcon: Icons.manage_accounts_rounded,
             label: 'Pengguna',
+          ),
+          CurvedFooterItem(
+            icon: Icons.library_books_rounded,
+            activeIcon: Icons.library_books_rounded,
+            label: 'Konten',
           ),
         ],
       ),
@@ -132,6 +141,8 @@ class _AdminReportTab extends StatelessWidget {
                   authService.syncUsersFromFirestore();
                   medService.initFirestoreSync();
                   orderService.initFirestoreSync();
+                  ArticleService().initFirestoreSync();
+                  InteractionService().initFirestoreSync();
                   AppFeedback.showInfo(context, 'Seluruh data sistem disinkronkan.');
                 },
                 icon: const Icon(Icons.sync_rounded),

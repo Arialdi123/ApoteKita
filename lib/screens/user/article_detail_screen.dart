@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../data/education_data.dart';
+import '../../services/article_service.dart';
 
 /// Halaman detail artikel edukasi.
 /// Menerima article ID via route arguments.
@@ -24,22 +25,27 @@ class ArticleDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final id = ModalRoute.of(context)?.settings.arguments as String?;
-    EducationArticle? article;
-    if (id != null) {
-      try {
-        article = dummyArticles.firstWhere((a) => a.id == id);
-      } catch (_) {
-        article = null;
-      }
-    }
+    final articleService = ArticleService();
 
-    if (article == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: Text('Artikel tidak ditemukan.')),
-      );
-    }
+    return ListenableBuilder(
+      listenable: articleService,
+      builder: (context, _) {
+        final article =
+            id != null ? articleService.getArticleByIdSync(id) : null;
 
+        if (article == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('Artikel tidak ditemukan.')),
+          );
+        }
+
+        return _buildScaffold(context, article);
+      },
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, EducationArticle article) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
