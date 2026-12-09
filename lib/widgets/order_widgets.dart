@@ -4,6 +4,7 @@ import '../app/routes.dart';
 import '../models/cart_item.dart';
 import '../models/order.dart';
 import '../services/cart_service.dart';
+import '../services/receipt_pdf_service.dart';
 
 /// Helper formatting mata uang Rupiah
 String formatRupiah(int amount) {
@@ -711,4 +712,89 @@ class _StepItem {
   final String title;
   final String subtitle;
   const _StepItem({required this.title, required this.subtitle});
+}
+
+// ─── Tombol Unduh Struk PDF (User & Staf) ─────────────────────────────────────
+class DownloadReceiptButton extends StatefulWidget {
+  final Order order;
+  final bool compact;
+
+  const DownloadReceiptButton({
+    super.key,
+    required this.order,
+    this.compact = false,
+  });
+
+  @override
+  State<DownloadReceiptButton> createState() => _DownloadReceiptButtonState();
+}
+
+class _DownloadReceiptButtonState extends State<DownloadReceiptButton> {
+  bool _isGenerating = false;
+
+  Future<void> _handlePressed() async {
+    if (_isGenerating) return;
+    setState(() => _isGenerating = true);
+    try {
+      await ReceiptPdfService.downloadOrPrintReceipt(widget.order);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat struk PDF: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGenerating = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final button = OutlinedButton.icon(
+      onPressed: _isGenerating ? null : _handlePressed,
+      icon: _isGenerating
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.cyan,
+              ),
+            )
+          : const Icon(
+              Icons.picture_as_pdf_rounded,
+              size: 18,
+              color: AppColors.cyan,
+            ),
+      label: Text(
+        _isGenerating ? 'Menyiapkan Struk...' : 'Unduh Struk',
+        style: TextStyle(
+          color: AppColors.cyan,
+          fontWeight: FontWeight.w700,
+          fontSize: widget.compact ? 12 : 14,
+        ),
+      ),
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: AppColors.cyan),
+        backgroundColor: AppColors.cyan.withValues(alpha: 0.06),
+        minimumSize: widget.compact ? const Size(0, 38) : const Size(0, 48),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.compact ? 12 : 16,
+          vertical: widget.compact ? 8 : 12,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+
+    if (widget.compact) {
+      return button;
+    }
+    return SizedBox(width: double.infinity, child: button);
+  }
 }
