@@ -609,12 +609,23 @@ class _StaffOrderActionCard extends StatelessWidget {
                     side: const BorderSide(color: AppColors.error),
                     minimumSize: const Size(0, 40),
                   ),
-                  onPressed: () {
-                    orderService.cancelOrder(order.id);
-                    AppFeedback.showInfo(
-                      context,
-                      'Pesanan ${order.id} dibatalkan.',
-                    );
+                  onPressed: () async {
+                    try {
+                      final ok = await orderService.cancelOrder(order.id);
+                      if (!context.mounted) return;
+                      if (ok) {
+                        AppFeedback.showInfo(
+                          context,
+                          'Pesanan ${order.id} dibatalkan & stok dikembalikan.',
+                        );
+                      }
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      AppFeedback.showError(
+                        context,
+                        'Gagal membatalkan pesanan: $e',
+                      );
+                    }
                   },
                   child: const Text('Batalkan'),
                 ),

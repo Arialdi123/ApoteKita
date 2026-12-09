@@ -1,9 +1,35 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/medicine.dart';
 import '../models/cart_item.dart';
+import '../models/order.dart';
 import '../data/medicine_data.dart';
+
+/// Exception ketika stok salah satu obat tidak mencukupi saat checkout.
+class InsufficientStockException implements Exception {
+  final String medicineId;
+  final String medicineName;
+  final int requestedQty;
+  final int availableStock;
+
+  const InsufficientStockException({
+    required this.medicineId,
+    required this.medicineName,
+    required this.requestedQty,
+    required this.availableStock,
+  });
+
+  String get message {
+    if (availableStock <= 0) {
+      return 'Stok $medicineName sudah habis (sisa 0, diminta $requestedQty).';
+    }
+    return 'Stok $medicineName tidak mencukupi (sisa $availableStock, diminta $requestedQty).';
+  }
+
+  @override
+  String toString() => message;
+}
 
 /// Service untuk mengakses & mengelola data obat dari Cloud Firestore.
 /// Mendukung CRUD real-time (Admin, Apoteker, Pegawai) dan otomatis sinkron ke Katalog Pengguna.
@@ -213,32 +239,178 @@ class MedicineService extends ChangeNotifier {
     }
   }
 
-  Future<void> reduceStockForOrder(List<CartItem> items) async {
-    final itemsCopy = List<CartItem>.from(items);
+  /// Agregasi jumlah item per medicineId untuk menghindari duplikasi kunci dokumen.
+  Map<String, _AggregatedItem> _aggregateCartItems(List<CartItem> items) {
+    final grouped = <String, _AggregatedItem>{};
+    for (final item in items) {
+      if (item.quantity <= 0) continue;
+      final existing = grouped[item.medicineId];
+      if (existing != null) {
+        grouped[item.medicineId] = _AggregatedItem(
+          medicineId: item.medicineId,
+          medicineName: existing.medicineName,
+          quantity: existing.quantity + item.quantity,
+        );
+      } else {
+        grouped[item.medicineId] = _AggregatedItem(
+          medicineId: item.medicineId,
+          medicineName: item.medicineName,
+          quantity: item.quantity,
+        );
+      }
+    }
+    return grouped;
+  }
+
+  /// Kurangi stok semua obat dalam pesanan secara atomik menggunakan Firestore Transaction.
+  /// Jika [orderToCreate] diberikan, dokumen order dibuat dalam transaksi yang sama.
+  /// Melempar [InsufficientStockException] dan membatalkan seluruh transaksi jika ada stok kurang.
+  Future<void> reduceStockForOrder(
+    List<CartItem> items, {
+    Order? orderToCreate,
+  }) async {
+    final grouped = _aggregateCartItems(items);
+    if (grouped.isEmpty) return;
+
     final ref = _medicinesRef;
-    bool changed = false;
+    if (ref != null) {
+      final updatedStocks = <String, int>{};
 
-    for (final cartItem in itemsCopy) {
-      final idx = _medicines.indexWhere((m) => m.id == cartItem.medicineId);
-      if (idx != -1) {
-        final current = _medicines[idx];
-        final newStock =
-            (current.stock - cartItem.quantity).clamp(0, 999999);
-        _medicines[idx] = Medicine.fromMap({
-          ...current.toMap(),
-          'stock': newStock,
-        });
-        changed = true;
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // 1. Fase READ: baca semua dokumen obat terlebih dahulu sebelum menulis apa pun
+        final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        for (final entry in grouped.entries) {
+          snapshots[entry.key] = await transaction.get(ref.doc(entry.key));
+        }
 
-        if (ref != null) {
-          try {
-            await ref
-                .doc(cartItem.medicineId)
-                .set({'stock': newStock}, SetOptions(merge: true));
-          } catch (e) {
-            debugPrint('Firestore reduceStock error: $e');
+        // 2. Fase VALIDASI: pastikan stok semua obat mencukupi
+        final nextStocks = <String, int>{};
+        for (final entry in grouped.entries) {
+          final snap = snapshots[entry.key]!;
+          final data = snap.data();
+          final available =
+              snap.exists && data != null ? ((data['stock'] as num?)?.toInt() ?? 0) : 0;
+          final medName =
+              snap.exists && data != null ? (data['name']?.toString() ?? entry.value.medicineName) : entry.value.medicineName;
+
+          if (!snap.exists || available < entry.value.quantity) {
+            throw InsufficientStockException(
+              medicineId: entry.key,
+              medicineName: medName,
+              requestedQty: entry.value.quantity,
+              availableStock: available < 0 ? 0 : available,
+            );
+          }
+
+          nextStocks[entry.key] = available - entry.value.quantity;
+        }
+
+        // 3. Fase WRITE: kurangi stok semua obat sekaligus & buat dokumen order secara atomik
+        for (final entry in nextStocks.entries) {
+          transaction.update(ref.doc(entry.key), {'stock': entry.value});
+        }
+
+        if (orderToCreate != null) {
+          final orderRef = FirebaseFirestore.instance
+              .collection('orders')
+              .doc(orderToCreate.id);
+          transaction.set(orderRef, orderToCreate.toMap());
+        }
+
+        updatedStocks.addAll(nextStocks);
+      });
+
+      // Sinkronkan state lokal hanya setelah transaksi Firestore berhasil commit
+      _applyLocalStockMap(updatedStocks);
+      return;
+    }
+
+    // Fallback offline / unit test: tetap validasi semua item dulu (atomik all-or-nothing)
+    final nextLocalStocks = <String, int>{};
+    for (final entry in grouped.entries) {
+      final idx = _medicines.indexWhere((m) => m.id == entry.key);
+      if (idx == -1) {
+        throw InsufficientStockException(
+          medicineId: entry.key,
+          medicineName: entry.value.medicineName,
+          requestedQty: entry.value.quantity,
+          availableStock: 0,
+        );
+      }
+      final current = _medicines[idx];
+      if (current.stock < entry.value.quantity) {
+        throw InsufficientStockException(
+          medicineId: entry.key,
+          medicineName: current.name,
+          requestedQty: entry.value.quantity,
+          availableStock: current.stock,
+        );
+      }
+      nextLocalStocks[entry.key] = current.stock - entry.value.quantity;
+    }
+
+    _applyLocalStockMap(nextLocalStocks);
+  }
+
+  /// Kembalikan stok obat saat pesanan dibatalkan menggunakan Firestore Transaction.
+  Future<void> restoreStockForOrder(List<CartItem> items) async {
+    final grouped = _aggregateCartItems(items);
+    if (grouped.isEmpty) return;
+
+    final ref = _medicinesRef;
+    if (ref != null) {
+      final restoredStocks = <String, int>{};
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        for (final entry in grouped.entries) {
+          snapshots[entry.key] = await transaction.get(ref.doc(entry.key));
+        }
+
+        for (final entry in grouped.entries) {
+          final snap = snapshots[entry.key]!;
+          final data = snap.data();
+          if (snap.exists && data != null) {
+            final current = (data['stock'] as num?)?.toInt() ?? 0;
+            final next = current + entry.value.quantity;
+            transaction.update(ref.doc(entry.key), {'stock': next});
+            restoredStocks[entry.key] = next;
           }
         }
+      });
+
+      _applyLocalStockMap(restoredStocks);
+      return;
+    }
+
+    // Fallback offline / unit test
+    final nextLocalStocks = <String, int>{};
+    for (final entry in grouped.entries) {
+      final idx = _medicines.indexWhere((m) => m.id == entry.key);
+      if (idx != -1) {
+        nextLocalStocks[entry.key] =
+            _medicines[idx].stock + entry.value.quantity;
+      }
+    }
+    _applyLocalStockMap(nextLocalStocks);
+  }
+
+  /// Helper untuk memperbarui stok di memori lokal (dipakai setelah transaction sukses).
+  void applyLocalStockUpdates(Map<String, int> stockByMedicineId) {
+    _applyLocalStockMap(stockByMedicineId);
+  }
+
+  void _applyLocalStockMap(Map<String, int> stockByMedicineId) {
+    bool changed = false;
+    for (final entry in stockByMedicineId.entries) {
+      final idx = _medicines.indexWhere((m) => m.id == entry.key);
+      if (idx != -1) {
+        final current = _medicines[idx];
+        _medicines[idx] = Medicine.fromMap({
+          ...current.toMap(),
+          'stock': entry.value < 0 ? 0 : entry.value,
+        });
+        changed = true;
       }
     }
     if (changed) {
@@ -367,4 +539,16 @@ class MedicineService extends ChangeNotifier {
       debugPrint('seedIfEmpty check skipped: $e');
     }
   }
+}
+
+class _AggregatedItem {
+  final String medicineId;
+  final String medicineName;
+  final int quantity;
+
+  const _AggregatedItem({
+    required this.medicineId,
+    required this.medicineName,
+    required this.quantity,
+  });
 }
