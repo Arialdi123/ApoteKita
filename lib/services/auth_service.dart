@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
 import 'cart_service.dart';
+import 'order_service.dart';
 
 /// Hasil operasi autentikasi
 class AuthResult {
@@ -30,6 +31,20 @@ class AuthService extends ChangeNotifier {
 
   AuthService._internal() {
     syncUsersFromFirestore();
+  }
+
+  /// Sinkronkan state layanan dependen (Keranjang & Pesanan) sesuai sesi user aktif
+  void _syncSessionServices(User? user) {
+    if (user == null) {
+      CartService().setUserAndSync(null);
+      OrderService().setUserSession(userId: null);
+      return;
+    }
+    CartService().setUserAndSync(user.id);
+    OrderService().setUserSession(
+      userId: user.id,
+      isStaff: user.role != UserRole.user,
+    );
   }
 
   // ─── State ─────────────────────────────────────────────────────────────────
@@ -180,7 +195,12 @@ class AuthService extends ChangeNotifier {
           email: _currentUser!.email,
         );
         if (updated != null) {
-          _currentUser = User.fromMap(updated);
+          final nextUser = User.fromMap(updated);
+          final roleChanged = nextUser.role != _currentUser!.role;
+          _currentUser = nextUser;
+          if (roleChanged) {
+            _syncSessionServices(_currentUser);
+          }
         }
       }
       notifyListeners();
@@ -304,6 +324,7 @@ class AuthService extends ChangeNotifier {
     _users[idx]['role'] = newRole.name;
     if (_currentUser?.id == userId) {
       _currentUser = _currentUser!.copyWith(role: newRole);
+      _syncSessionServices(_currentUser);
     }
     notifyListeners();
 
@@ -417,7 +438,7 @@ class AuthService extends ChangeNotifier {
       } catch (_) {}
 
       _currentUser = User.fromMap(localMap);
-      CartService().setUserAndSync(_currentUser!.id);
+      _syncSessionServices(_currentUser);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -445,7 +466,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
-          CartService().setUserAndSync(_currentUser!.id);
+          _syncSessionServices(_currentUser);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -496,7 +517,7 @@ class AuthService extends ChangeNotifier {
           );
           _currentUser = created;
           await _upsertLocalAndFirestoreUser(created);
-          CartService().setUserAndSync(created.id);
+          _syncSessionServices(created);
           return AuthResult(
             success: true,
             message: 'Akun berhasil dibuat. Selamat datang di ApoteKita!',
@@ -535,7 +556,7 @@ class AuthService extends ChangeNotifier {
     );
     await _upsertLocalAndFirestoreUser(newUser, password: password);
     _currentUser = newUser;
-    CartService().setUserAndSync(newUser.id);
+    _syncSessionServices(newUser);
 
     return AuthResult(
       success: true,
@@ -577,7 +598,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
-          CartService().setUserAndSync(_currentUser!.id);
+          _syncSessionServices(_currentUser);
           notifyListeners();
 
           return AuthResult(
@@ -602,6 +623,7 @@ class AuthService extends ChangeNotifier {
           email: 'google.demo@apotekkita.com',
           phone: '08123456789',
         );
+        _syncSessionServices(_currentUser);
         notifyListeners();
         return AuthResult(
           success: true,
@@ -642,7 +664,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL ?? googleUser.photoUrl,
           );
-          CartService().setUserAndSync(_currentUser!.id);
+          _syncSessionServices(_currentUser);
           notifyListeners();
 
           return AuthResult(
@@ -660,7 +682,7 @@ class AuthService extends ChangeNotifier {
         phone: '',
         photoUrl: googleUser.photoUrl,
       );
-      CartService().setUserAndSync(_currentUser!.id);
+      _syncSessionServices(_currentUser);
       notifyListeners();
 
       return AuthResult(
@@ -727,7 +749,7 @@ class AuthService extends ChangeNotifier {
           phone: '081298765432',
         );
         await _upsertLocalAndFirestoreUser(_currentUser!);
-        CartService().setUserAndSync(_currentUser!.id);
+        _syncSessionServices(_currentUser);
         notifyListeners();
         return AuthResult(
           success: true,
@@ -769,7 +791,7 @@ class AuthService extends ChangeNotifier {
                   phone: fbUser.phoneNumber ?? phoneNumber,
                 );
                 _currentUser = user;
-                CartService().setUserAndSync(user.id);
+                _syncSessionServices(user);
                 notifyListeners();
                 onAutoVerified(user);
               }
@@ -818,7 +840,7 @@ class AuthService extends ChangeNotifier {
             email: fbUser.email ?? '',
             phone: fbUser.phoneNumber ?? phoneNumber ?? '',
           );
-          CartService().setUserAndSync(_currentUser!.id);
+          _syncSessionServices(_currentUser);
           notifyListeners();
           return AuthResult(
             success: true,
@@ -848,7 +870,7 @@ class AuthService extends ChangeNotifier {
         phone: phoneNumber ?? '081234567890',
       );
       await _upsertLocalAndFirestoreUser(_currentUser!);
-      CartService().setUserAndSync(_currentUser!.id);
+      _syncSessionServices(_currentUser);
       notifyListeners();
       return AuthResult(
         success: true,
@@ -975,7 +997,7 @@ class AuthService extends ChangeNotifier {
       role: role,
       allergies: allergies,
     );
-    CartService().setUserAndSync(_currentUser!.id);
+    _syncSessionServices(_currentUser);
 
     // Sinkronkan role dari Firestore di latar belakang jika ada pembaruan Admin
     _resolveAndPersistFirebaseUser(
@@ -988,6 +1010,7 @@ class AuthService extends ChangeNotifier {
       if (_currentUser?.id == resolved.id &&
           _currentUser?.role != resolved.role) {
         _currentUser = resolved;
+        _syncSessionServices(resolved);
         notifyListeners();
       }
     });
@@ -1003,6 +1026,7 @@ class AuthService extends ChangeNotifier {
     } catch (_) {}
     _currentUser = null;
     await CartService().setUserAndSync(null);
+    await OrderService().setUserSession(userId: null);
     notifyListeners();
   }
 
