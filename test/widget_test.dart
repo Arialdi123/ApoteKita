@@ -7,10 +7,13 @@ import 'package:apotek_kita/main.dart';
 import 'package:apotek_kita/models/cart_item.dart';
 import 'package:apotek_kita/models/consultation.dart';
 import 'package:apotek_kita/models/medicine.dart';
+import 'package:apotek_kita/models/notification.dart';
 import 'package:apotek_kita/models/order.dart';
 import 'package:apotek_kita/models/user.dart';
+import 'package:apotek_kita/app/routes.dart';
 import 'package:apotek_kita/screens/admin/admin_content_tab.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
+import 'package:apotek_kita/screens/notifications/notifications_screen.dart';
 import 'package:apotek_kita/screens/user/cart_screen.dart';
 import 'package:apotek_kita/screens/user/checkout_screen.dart';
 import 'package:apotek_kita/screens/user/education_screen.dart';
@@ -23,9 +26,11 @@ import 'package:apotek_kita/services/cart_service.dart';
 import 'package:apotek_kita/services/consultation_service.dart';
 import 'package:apotek_kita/services/interaction_service.dart';
 import 'package:apotek_kita/services/medicine_service.dart';
+import 'package:apotek_kita/services/notification_service.dart';
 import 'package:apotek_kita/services/order_service.dart';
 import 'package:apotek_kita/services/receipt_pdf_service.dart';
 import 'package:apotek_kita/utils/allergy_checker.dart';
+import 'package:apotek_kita/widgets/notification_bell_icon.dart';
 import 'package:apotek_kita/widgets/order_widgets.dart';
 
 void main() {
@@ -929,6 +934,175 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Unduh Struk'), findsOneWidget);
+
+      await tester.runAsync(() => auth.logout());
+    });
+  });
+
+  group('In-App Notification System', () {
+    test(
+        'Automatic notifications trigger on order status, prescription, chat reply, and low stock',
+        () async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final consultService = ConsultationService();
+      final medService = MedicineService();
+      final notifService = NotificationService();
+
+      await auth.login(email: 'user@apotekkita.com', password: '123456');
+      final initialUserNotifs = notifService.notifications.length;
+
+      // 1. Order status berubah -> notifikasi untuk user pemilik order
+      final userOrder = orderService.userOrders.first;
+      orderService.updateOrderStatus(userOrder.id, OrderStatus.ready);
+      await Future.delayed(Duration.zero);
+
+      expect(notifService.notifications.length, initialUserNotifs + 1);
+      final orderNotif = notifService.notifications.first;
+      expect(orderNotif.type, NotificationTypes.order);
+      expect(orderNotif.referenceId, userOrder.id);
+      expect(orderNotif.userId, 'dev-001');
+      expect(orderNotif.isRead, isFalse);
+
+      // 2. Resep divalidasi apoteker -> notifikasi untuk pemilik resep
+      final pres = await consultService.submitPrescription(
+        userId: 'dev-001',
+        userName: 'User ApoteKita',
+        doctorName: 'dr. Test Notif',
+        clinicName: 'Klinik ApoteKita',
+        notes: 'Mohon dicek',
+        requestedMedicineIds: ['med-001'],
+      );
+      await consultService.validatePrescription(
+        id: pres.id,
+        status: PrescriptionStatus.approved,
+        approvedMedicineIds: ['med-001'],
+        pharmacistNote: 'Resep sesuai',
+        pharmacistName: 'apt. Siti Rahma, S.Farm.',
+      );
+      await Future.delayed(Duration.zero);
+
+      final presNotifs = notifService.notifications
+          .where((n) => n.type == NotificationTypes.prescription)
+          .toList();
+      expect(presNotifs, isNotEmpty);
+      expect(presNotifs.first.title, 'Resep Disetujui');
+
+      // 3. Apoteker membalas chat -> notifikasi untuk user pemilik thread
+      final thread = await consultService.createThread(
+        userId: 'dev-001',
+        userName: 'User ApoteKita',
+        topic: 'Dosis Anak',
+        firstMessage: 'Dok, dosisnya berapa?',
+      );
+      await consultService.sendMessage(
+        threadId: thread.id,
+        senderId: 'staff-apoteker-01',
+        senderName: 'apt. Siti Rahma, S.Farm.',
+        senderRole: 'apoteker',
+        text: 'Minum 3x sehari setelah makan.',
+      );
+      await Future.delayed(Duration.zero);
+
+      final chatNotifs = notifService.notifications
+          .where((n) => n.type == NotificationTypes.chat)
+          .toList();
+      expect(chatNotifs, isNotEmpty);
+      expect(chatNotifs.first.referenceId, thread.id);
+
+      // Round-trip serialization
+      final roundTrip =
+          AppNotification.fromMap(orderNotif.toMap(), docId: orderNotif.id);
+      expect(roundTrip.id, orderNotif.id);
+      expect(roundTrip.title, orderNotif.title);
+      expect(roundTrip.type, NotificationTypes.order);
+
+      // 4. Stok obat menipis (<= 20) -> notifikasi dikirim ke admin & pegawai
+      final targetMed = medService.getMedicineByIdSync('med-001')!;
+      final originalStock = targetMed.stock;
+      await medService.updateStock(targetMed.id, 5);
+      await Future.delayed(Duration.zero);
+
+      await auth.logout();
+      expect(notifService.notifications, isEmpty);
+
+      await auth.login(email: 'admin@apotekkita.com', password: '123456');
+      expect(
+        notifService.notifications
+            .any((n) => n.type == NotificationTypes.lowStock && n.referenceId == targetMed.id),
+        isTrue,
+      );
+      await auth.logout();
+
+      await auth.login(email: 'pegawai@apotekkita.com', password: '123456');
+      expect(
+        notifService.notifications
+            .any((n) => n.type == NotificationTypes.lowStock && n.referenceId == targetMed.id),
+        isTrue,
+      );
+
+      // Kembalikan stok awal
+      await medService.updateStock(targetMed.id, originalStock);
+      await auth.logout();
+    });
+
+    testWidgets(
+        'Badge increments on order status change and tapping notification marks read & opens OrderDetailScreen',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final notifService = NotificationService();
+
+      await tester.runAsync(() async {
+        await auth.login(email: 'user@apotekkita.com', password: '123456');
+        await notifService.markAllAsRead();
+      });
+
+      final targetOrder = orderService.userOrders.first;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          routes: {
+            AppRoutes.notifications: (_) => const NotificationsScreen(),
+            AppRoutes.orderDetail: (_) => const OrderDetailScreen(),
+          },
+          home: Scaffold(
+            appBar: AppBar(
+              title: const Text('Home Test'),
+              actions: const [NotificationBellIcon()],
+            ),
+            body: const SizedBox.shrink(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final initialUnread = notifService.unreadCount;
+      expect(initialUnread, 0);
+
+      // Simulasi pegawai mengubah status pesanan -> badge bertambah real-time
+      await tester.runAsync(() async {
+        orderService.updateOrderStatus(targetOrder.id, OrderStatus.shipping);
+        await Future.delayed(Duration.zero);
+      });
+      await tester.pumpAndSettle();
+
+      expect(notifService.unreadCount, 1);
+      expect(find.text('1'), findsOneWidget);
+
+      // Tap lonceng -> buka NotificationsScreen
+      await tester.tap(find.byIcon(Icons.notifications_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Status Pesanan Diperbarui'), findsWidgets);
+
+      // Tap notifikasi -> tandai dibaca & buka OrderDetailScreen pesanan yang benar
+      await tester.tap(find.text('Status Pesanan Diperbarui').first);
+      await tester.pumpAndSettle();
+
+      expect(notifService.unreadCount, 0);
+      expect(find.byType(OrderDetailScreen), findsOneWidget);
+      expect(find.text(targetOrder.id), findsWidgets);
 
       await tester.runAsync(() => auth.logout());
     });

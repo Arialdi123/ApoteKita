@@ -13,6 +13,7 @@ import 'admin_content_tab.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/notification_bell_icon.dart';
 
 /// Dashboard Khusus Role ADMIN
 /// Mencakup seluruh fitur README Bab 8:
@@ -135,6 +136,7 @@ class _AdminReportTab extends StatelessWidget {
             automaticallyImplyLeading: false,
             title: const Text('Dashboard Admin'),
             actions: [
+              const NotificationBellIcon(),
               IconButton(
                 tooltip: 'Sinkronkan Firestore',
                 onPressed: () {

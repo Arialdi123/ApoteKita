@@ -5,8 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/order.dart';
 import '../models/cart_item.dart';
+import '../models/notification.dart';
 import '../data/order_data.dart';
 import 'medicine_service.dart';
+import 'notification_service.dart';
 
 /// Service pengelola Pesanan dan Transaksi.
 /// - Untuk role `user`: hanya memuat & memantau pesanan milik user aktif (`where('userId', isEqualTo: uid)`).
@@ -436,6 +438,8 @@ class OrderService extends ChangeNotifier {
     final order = _findMutableOrder(orderId);
     if (order == null) return false;
 
+    final prevOrderStatus = order.orderStatus;
+    final prevPaymentStatus = order.paymentStatus;
     order.paymentStatus = status;
 
     // Jika pembayaran lunas dan status masih pending, ubah status pesanan ke processing
@@ -445,6 +449,29 @@ class OrderService extends ChangeNotifier {
 
     notifyListeners();
     _saveOrderToFirestore(order);
+
+    if (order.orderStatus != prevOrderStatus) {
+      unawaited(
+        NotificationService().createNotification(
+          userId: order.userId,
+          title: 'Status Pesanan Diperbarui',
+          body:
+              'Pembayaran ${order.id} terverifikasi, pesanan kini berstatus ${order.orderStatus.label}.',
+          type: NotificationTypes.order,
+          referenceId: order.id,
+        ),
+      );
+    } else if (status != prevPaymentStatus && status == PaymentStatus.paid) {
+      unawaited(
+        NotificationService().createNotification(
+          userId: order.userId,
+          title: 'Pembayaran Terverifikasi',
+          body: 'Pembayaran untuk pesanan ${order.id} telah ditandai Lunas.',
+          type: NotificationTypes.order,
+          referenceId: order.id,
+        ),
+      );
+    }
 
     return true;
   }
@@ -463,9 +490,22 @@ class OrderService extends ChangeNotifier {
       return true;
     }
 
+    final prevStatus = order.orderStatus;
     order.orderStatus = status;
     notifyListeners();
     _saveOrderToFirestore(order);
+
+    if (prevStatus != status) {
+      unawaited(
+        NotificationService().createNotification(
+          userId: order.userId,
+          title: 'Status Pesanan Diperbarui',
+          body: 'Pesanan ${order.id} sekarang berstatus ${status.label}.',
+          type: NotificationTypes.order,
+          referenceId: order.id,
+        ),
+      );
+    }
 
     return true;
   }
@@ -475,6 +515,7 @@ class OrderService extends ChangeNotifier {
     final order = _findMutableOrder(orderId);
     if (order == null) return false;
 
+    final prevStatus = order.orderStatus;
     order.orderStatus = OrderStatus.completed;
     if (order.paymentMethod == PaymentMethod.payAtPharmacy) {
       order.paymentStatus = PaymentStatus.paid;
@@ -482,6 +523,18 @@ class OrderService extends ChangeNotifier {
 
     notifyListeners();
     _saveOrderToFirestore(order);
+
+    if (prevStatus != OrderStatus.completed) {
+      unawaited(
+        NotificationService().createNotification(
+          userId: order.userId,
+          title: 'Pesanan Selesai',
+          body: 'Pesanan ${order.id} telah selesai. Terima kasih telah berbelanja!',
+          type: NotificationTypes.order,
+          referenceId: order.id,
+        ),
+      );
+    }
 
     return true;
   }
@@ -564,6 +617,15 @@ class OrderService extends ChangeNotifier {
       order.orderStatus = OrderStatus.cancelled;
       MedicineService().applyLocalStockUpdates(restoredStocks);
       notifyListeners();
+      unawaited(
+        NotificationService().createNotification(
+          userId: order.userId,
+          title: 'Pesanan Dibatalkan',
+          body: 'Pesanan ${order.id} dibatalkan dan stok obat telah dikembalikan.',
+          type: NotificationTypes.order,
+          referenceId: order.id,
+        ),
+      );
       return true;
     }
 
@@ -571,6 +633,15 @@ class OrderService extends ChangeNotifier {
     order.orderStatus = OrderStatus.cancelled;
     await MedicineService().restoreStockForOrder(order.items);
     notifyListeners();
+    unawaited(
+      NotificationService().createNotification(
+        userId: order.userId,
+        title: 'Pesanan Dibatalkan',
+        body: 'Pesanan ${order.id} dibatalkan dan stok obat telah dikembalikan.',
+        type: NotificationTypes.order,
+        referenceId: order.id,
+      ),
+    );
     return true;
   }
 

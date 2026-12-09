@@ -12,12 +12,15 @@ import '../../widgets/order_widgets.dart';
 
 /// Tab Konsultasi & Resep Obat untuk Pengguna (terhubung langsung ke Dashboard Apoteker)
 class UserConsultationTab extends StatelessWidget {
-  const UserConsultationTab({super.key});
+  final int initialTabIndex;
+
+  const UserConsultationTab({super.key, this.initialTabIndex = 0});
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
+      initialIndex: initialTabIndex,
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(

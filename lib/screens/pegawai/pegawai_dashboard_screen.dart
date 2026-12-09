@@ -9,6 +9,7 @@ import '../../services/medicine_service.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/notification_bell_icon.dart';
 
 /// Dashboard Khusus Role PEGAWAI
 /// Fokus pada operasional harian apotek: kasir, verifikasi pembayaran,
@@ -110,6 +111,7 @@ class _PegawaiOverviewTab extends StatelessWidget {
             automaticallyImplyLeading: false,
             title: const Text('Operasional Pegawai'),
             actions: [
+              const NotificationBellIcon(),
               IconButton(
                 tooltip: 'Sinkronkan Data',
                 onPressed: () {

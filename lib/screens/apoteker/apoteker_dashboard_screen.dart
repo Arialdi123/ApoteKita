@@ -11,6 +11,7 @@ import '../../services/consultation_service.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/notification_bell_icon.dart';
 import '../user/consultation_tab.dart';
 
 /// Dashboard Khusus Role APOTEKER
@@ -112,6 +113,7 @@ class _ApotekerHomeTab extends StatelessWidget {
             automaticallyImplyLeading: false,
             title: const Text('Dashboard Apoteker'),
             actions: [
+              const NotificationBellIcon(),
               IconButton(
                 tooltip: 'Sinkronkan Data',
                 onPressed: () {

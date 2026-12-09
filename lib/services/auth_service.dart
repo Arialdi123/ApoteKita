@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user.dart';
 import 'cart_service.dart';
 import 'consultation_service.dart';
+import 'notification_service.dart';
 import 'order_service.dart';
 
 /// Hasil operasi autentikasi
@@ -40,6 +41,7 @@ class AuthService extends ChangeNotifier {
       CartService().setUserAndSync(null);
       OrderService().setUserSession(userId: null);
       ConsultationService().setUserSession(userId: null);
+      NotificationService().setUserSession(null);
       return;
     }
     CartService().setUserAndSync(user.id);
@@ -52,6 +54,7 @@ class AuthService extends ChangeNotifier {
       isApotekerOrAdmin:
           user.role == UserRole.apoteker || user.role == UserRole.admin,
     );
+    NotificationService().setUserSession(user.id);
   }
 
   // ─── State ─────────────────────────────────────────────────────────────────
@@ -1035,6 +1038,7 @@ class AuthService extends ChangeNotifier {
     await CartService().setUserAndSync(null);
     await OrderService().setUserSession(userId: null);
     await ConsultationService().setUserSession(userId: null);
+    await NotificationService().setUserSession(null);
     notifyListeners();
   }
 

@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/consultation.dart';
+import '../models/notification.dart';
+import 'notification_service.dart';
 
 /// Service terpadu untuk Validasi Resep & Chat Konsultasi Apoteker.
 /// Menggunakan listener real-time `.snapshots()` ke Cloud Firestore
@@ -391,6 +393,25 @@ class ConsultationService extends ChangeNotifier {
         debugPrint('Failed to update prescription in Firestore: $e');
       }
     }
+
+    if (status == PrescriptionStatus.approved ||
+        status == PrescriptionStatus.rejected) {
+      final isApproved = status == PrescriptionStatus.approved;
+      final noteSuffix = item.pharmacistNote.isNotEmpty
+          ? ' Catatan apoteker: ${item.pharmacistNote}'
+          : '';
+      unawaited(
+        NotificationService().createNotification(
+          userId: item.userId,
+          title: isApproved ? 'Resep Disetujui' : 'Resep Ditolak',
+          body: isApproved
+              ? 'Resep ${item.id} telah disetujui oleh $pharmacistName.$noteSuffix'
+              : 'Resep ${item.id} ditolak oleh $pharmacistName.$noteSuffix',
+          type: NotificationTypes.prescription,
+          referenceId: item.id,
+        ),
+      );
+    }
   }
 
   Future<void> markPrescriptionOrdered(String id) async {
@@ -519,6 +540,21 @@ class ConsultationService extends ChangeNotifier {
           debugPrint('Failed to update consultation messages: $e');
         }
       }
+    }
+
+    if (senderRole != 'user') {
+      final preview = text.trim().length > 80
+          ? '${text.trim().substring(0, 80)}...'
+          : text.trim();
+      unawaited(
+        NotificationService().createNotification(
+          userId: thread.userId,
+          title: 'Balasan Baru dari $senderName',
+          body: preview,
+          type: NotificationTypes.chat,
+          referenceId: thread.id,
+        ),
+      );
     }
   }
 
