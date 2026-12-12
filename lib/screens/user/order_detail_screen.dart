@@ -34,9 +34,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       SnackBar(
         content: const Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            Icon(
+              AppIcons.check_circle_rounded,
+              color: AppColors.textPrimary,
+              size: 20,
+            ),
             SizedBox(width: 8),
-            Text('Pembayaran transfer berhasil diverifikasi!'),
+            Text(
+              'Pembayaran transfer berhasil diverifikasi!',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
           ],
         ),
         backgroundColor: AppColors.green,
@@ -52,9 +59,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       SnackBar(
         content: const Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            Icon(
+              AppIcons.check_circle_rounded,
+              color: AppColors.textPrimary,
+              size: 20,
+            ),
             SizedBox(width: 8),
-            Text('Pembayaran E-Wallet berhasil!'),
+            Text(
+              'Pembayaran E-Wallet berhasil!',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
           ],
         ),
         backgroundColor: AppColors.green,
@@ -77,8 +91,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Tidak',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Tidak',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -94,6 +110,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ok
                           ? 'Pesanan dibatalkan dan stok obat dikembalikan.'
                           : 'Pesanan tidak dapat dibatalkan.',
+                      style: ok
+                          ? const TextStyle(color: AppColors.textPrimary)
+                          : null,
                     ),
                     backgroundColor: ok ? AppColors.green : AppColors.error,
                   ),
@@ -139,8 +158,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Belum',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Belum',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -150,22 +171,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 SnackBar(
                   content: const Row(
                     children: [
-                      Icon(Icons.check_circle_rounded,
-                          color: Colors.white, size: 20),
+                      Icon(
+                        AppIcons.check_circle_rounded,
+                        color: AppColors.textPrimary,
+                        size: 20,
+                      ),
                       SizedBox(width: 8),
-                      Text('Terima kasih! Pesanan telah selesai.'),
+                      Text(
+                        'Terima kasih! Pesanan telah selesai.',
+                        style: TextStyle(color: AppColors.textPrimary),
+                      ),
                     ],
                   ),
                   backgroundColor: AppColors.green,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.green,
-              foregroundColor: Colors.white,
+              backgroundColor: AppColors.brandGreen,
+              foregroundColor: AppColors.textPrimary,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -264,8 +292,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         items: categories.map((cat) {
                           return DropdownMenuItem(
                             value: cat,
-                            child: Text(cat,
-                                style: const TextStyle(fontSize: 13)),
+                            child: Text(
+                              cat,
+                              style: const TextStyle(fontSize: 13),
+                            ),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -317,7 +347,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         if (desc.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Silakan masukkan deskripsi masalah.'),
+                              content: Text(
+                                'Silakan masukkan deskripsi masalah.',
+                              ),
                               backgroundColor: AppColors.error,
                             ),
                           );
@@ -337,8 +369,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           builder: (c) => AlertDialog(
                             title: const Row(
                               children: [
-                                Icon(Icons.check_circle_rounded,
-                                    color: AppColors.green),
+                                Icon(
+                                  AppIcons.check_circle_rounded,
+                                  color: AppColors.green,
+                                ),
                                 SizedBox(width: 8),
                                 Text('Laporan Diterima'),
                               ],
@@ -350,8 +384,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               ElevatedButton(
                                 onPressed: () => Navigator.of(c).pop(),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.green,
-                                  foregroundColor: Colors.white,
+                                  backgroundColor: AppColors.brandGreen,
+                                  foregroundColor: AppColors.textPrimary,
                                 ),
                                 child: const Text('Tutup'),
                               ),
@@ -360,8 +394,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.brandGreen,
+                        foregroundColor: AppColors.textPrimary,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -399,17 +433,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
         final isPendingPayment =
             order.paymentStatus == PaymentStatus.pending &&
-                order.paymentMethod != PaymentMethod.payAtPharmacy;
+            order.paymentMethod != PaymentMethod.payAtPharmacy;
 
         final canConfirmReceived =
             (order.orderStatus == OrderStatus.ready ||
-                order.orderStatus == OrderStatus.shipping);
+            order.orderStatus == OrderStatus.shipping);
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: const Text('Detail Pesanan'),
-          ),
+          appBar: AppBar(title: const Text('Detail Pesanan')),
           body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
             child: Column(
@@ -429,7 +461,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 // ── Section 1: Timeline Tracking ────────────────────────────
                 _buildCard(
                   title: 'Status Pesanan',
-                  icon: Icons.timeline_rounded,
+                  icon: AppIcons.timeline_rounded,
                   child: OrderStatusTimeline(order: order),
                 ),
 
@@ -444,63 +476,64 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 // ── Section 3: Rincian Produk ────────────────────────────────
                 _buildCard(
                   title: 'Produk yang Dibeli (${order.totalItemCount})',
-                  icon: Icons.medication_rounded,
+                  icon: AppIcons.medication_rounded,
                   child: Column(
                     children: [
-                      ...order.items.map((item) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: Icon(
-                                    resolveMedicineIcon(item.imageIcon),
-                                    color: AppColors.green,
-                                    size: 24,
-                                  ),
+                      ...order.items.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.border),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.medicineName,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                        ),
+                                child: Icon(
+                                  resolveMedicineIcon(item.imageIcon),
+                                  color: AppColors.green,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.medicineName,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${item.quantity} x ${formatRupiah(item.price)} (${item.unit})',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${item.quantity} x ${formatRupiah(item.price)} (${item.unit})',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                                Text(
-                                  formatRupiah(item.subtotal),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
+                              ),
+                              Text(
+                                formatRupiah(item.subtotal),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
                                 ),
-                              ],
-                            ),
-                          )),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -518,7 +551,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.cyan.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
@@ -572,7 +607,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 // ── Section 5: Rincian Pembayaran ───────────────────────────
                 _buildCard(
                   title: 'Rincian Pembayaran',
-                  icon: Icons.receipt_rounded,
+                  icon: AppIcons.receipt_rounded,
                   child: Column(
                     children: [
                       _buildRow('Metode Pembayaran', order.paymentMethod.label),
@@ -583,7 +618,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         color: order.paymentStatus.color,
                       ),
                       const Divider(height: 20, color: AppColors.border),
-                      _buildRow('Subtotal Produk', formatRupiah(order.subtotal)),
+                      _buildRow(
+                        'Subtotal Produk',
+                        formatRupiah(order.subtotal),
+                      ),
                       const SizedBox(height: 8),
                       _buildRow(
                         'Biaya Pengiriman/Ambil',
@@ -623,12 +661,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.cancel_outlined,
-                              size: 18, color: AppColors.error),
+                          : const Icon(
+                              AppIcons.cancel_outlined,
+                              size: 18,
+                              color: AppColors.error,
+                            ),
                       label: Text(
-                        _isCancelling
-                            ? 'Membatalkan...'
-                            : 'Batalkan Pesanan',
+                        _isCancelling ? 'Membatalkan...' : 'Batalkan Pesanan',
                         style: const TextStyle(
                           color: AppColors.error,
                           fontWeight: FontWeight.w700,
@@ -649,8 +688,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   Center(
                     child: TextButton.icon(
                       onPressed: () => _showReportProblemSheet(order),
-                      icon: const Icon(Icons.report_problem_outlined,
-                          size: 18, color: AppColors.error),
+                      icon: const Icon(
+                        AppIcons.report_problem_outlined,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
                       label: const Text(
                         'Laporkan Masalah Pesanan',
                         style: TextStyle(
@@ -686,11 +728,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       height: 50,
                       child: ElevatedButton.icon(
                         onPressed: () => _handleConfirmReceived(order),
-                        icon: const Icon(Icons.check_circle_outline_rounded),
+                        icon: const Icon(AppIcons.check_circle_outline_rounded),
                         label: const Text('Konfirmasi Pesanan Diterima'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.green,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.brandGreen,
+                          foregroundColor: AppColors.textPrimary,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -737,8 +779,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: order.orderStatus.color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
@@ -775,28 +819,28 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF8E1),
+          color: AppColors.amber.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFE082)),
+          border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Row(
               children: [
-                Icon(Icons.info_outline, color: Color(0xFFF57C00), size: 18),
+                Icon(AppIcons.info_outline, color: AppColors.warning, size: 18),
                 SizedBox(width: 8),
                 Text(
                   'Instruksi Pembayaran (Simulasi)',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFE65100),
+                    color: AppColors.orange,
                   ),
                 ),
               ],
             ),
-            const Divider(height: 16, color: Color(0xFFFFE082)),
+            Divider(height: 16, color: AppColors.amber.withValues(alpha: 0.5)),
             const Text(
               'Bank: BCA',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -808,15 +852,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 const Text(
                   'No. Rekening: 1234567890',
                   style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  icon: const Icon(AppIcons.copy_rounded, size: 16),
                   onPressed: () {
-                    Clipboard.setData(
-                        const ClipboardData(text: '1234567890'));
+                    Clipboard.setData(const ClipboardData(text: '1234567890'));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Nomor rekening disalin!'),
@@ -837,8 +881,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               child: ElevatedButton(
                 onPressed: () => _handlePayTransfer(order),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.brandGreen,
+                  foregroundColor: AppColors.textPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -853,17 +897,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFE8F5E9),
+          color: AppColors.green.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFA5D6A7)),
+          border: Border.all(color: AppColors.green.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Row(
               children: [
-                Icon(Icons.qr_code_2_rounded,
-                    color: AppColors.green, size: 20),
+                Icon(
+                  AppIcons.qr_code_2_rounded,
+                  color: AppColors.green,
+                  size: 20,
+                ),
                 SizedBox(width: 8),
                 Text(
                   'Simulasi Pembayaran E-Wallet (QRIS)',
@@ -886,8 +933,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               child: ElevatedButton(
                 onPressed: () => _handlePayEWallet(order),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.brandGreen,
+                  foregroundColor: AppColors.textPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -916,8 +963,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.report_problem_rounded,
-                  color: AppColors.error, size: 18),
+              const Icon(
+                AppIcons.report_problem_rounded,
+                color: AppColors.error,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Laporan Masalah (${report.category})',
@@ -994,8 +1044,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  Widget _buildRow(String label, String value,
-      {bool isTotal = false, Color? color}) {
+  Widget _buildRow(
+    String label,
+    String value, {
+    bool isTotal = false,
+    Color? color,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1011,8 +1065,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           value,
           style: TextStyle(
             fontSize: isTotal ? 16 : 13,
-            color: color ??
-                (isTotal ? AppColors.green : AppColors.textPrimary),
+            color: color ?? (isTotal ? AppColors.green : AppColors.textPrimary),
             fontWeight: (isTotal || color != null)
                 ? FontWeight.w800
                 : FontWeight.w600,

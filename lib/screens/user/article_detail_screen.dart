@@ -10,16 +10,16 @@ class ArticleDetailScreen extends StatelessWidget {
 
   static IconData _resolveIcon(String name) {
     const map = {
-      'medication': Icons.medication_rounded,
-      'local_pharmacy': Icons.local_pharmacy_rounded,
-      'home': Icons.home_rounded,
-      'health_and_safety': Icons.health_and_safety_rounded,
-      'warning': Icons.warning_rounded,
-      'biotech': Icons.biotech_rounded,
-      'compare_arrows': Icons.compare_arrows_rounded,
-      'support_agent': Icons.support_agent_rounded,
+      'medication': AppIcons.medication_rounded,
+      'local_pharmacy': AppIcons.local_pharmacy_rounded,
+      'home': AppIcons.home_rounded,
+      'health_and_safety': AppIcons.health_and_safety_rounded,
+      'warning': AppIcons.warning_rounded,
+      'biotech': AppIcons.biotech_rounded,
+      'compare_arrows': AppIcons.compare_arrows_rounded,
+      'support_agent': AppIcons.support_agent_rounded,
     };
-    return map[name] ?? Icons.article_rounded;
+    return map[name] ?? AppIcons.article_rounded;
   }
 
   @override
@@ -30,8 +30,9 @@ class ArticleDetailScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: articleService,
       builder: (context, _) {
-        final article =
-            id != null ? articleService.getArticleByIdSync(id) : null;
+        final article = id != null
+            ? articleService.getArticleByIdSync(id)
+            : null;
 
         if (article == null) {
           return Scaffold(
@@ -63,16 +64,17 @@ class ArticleDetailScreen extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.9),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.arrow_back_ios_new,
-                    size: 16, color: AppColors.textPrimary),
+                child: const Icon(
+                  AppIcons.arrow_back_ios_new,
+                  size: 16,
+                  color: AppColors.textPrimary,
+                ),
               ),
               onPressed: () => Navigator.of(context).pop(),
             ),
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.green,
-                ),
+                decoration: const BoxDecoration(color: AppColors.green),
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -81,13 +83,13 @@ class ArticleDetailScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppColors.textPrimary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           _resolveIcon(article.iconName),
                           size: 52,
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -107,7 +109,9 @@ class ArticleDetailScreen extends StatelessWidget {
                   // Kategori badge
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 5),
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.green.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
@@ -140,8 +144,11 @@ class ArticleDetailScreen extends StatelessWidget {
                   // Tanggal
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 13, color: AppColors.textHint),
+                      const Icon(
+                        AppIcons.calendar_today_outlined,
+                        size: 13,
+                        color: AppColors.textHint,
+                      ),
                       const SizedBox(width: 5),
                       Text(
                         article.datePublished,
@@ -163,8 +170,9 @@ class ArticleDetailScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.cyan.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(12),
-                      border:
-                          Border.all(color: AppColors.cyan.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: AppColors.cyan.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Text(
                       article.summary,
@@ -195,8 +203,11 @@ class ArticleDetailScreen extends StatelessWidget {
                     child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.info_outline,
-                            size: 16, color: AppColors.textHint),
+                        Icon(
+                          AppIcons.info_outline,
+                          size: 16,
+                          color: AppColors.textHint,
+                        ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -234,45 +245,56 @@ class ArticleDetailScreen extends StatelessWidget {
       }
 
       // Heading (baris yang dimulai dengan **)
-      if (trimmed.startsWith('**') && trimmed.endsWith('**') && trimmed.length > 4) {
+      if (trimmed.startsWith('**') &&
+          trimmed.endsWith('**') &&
+          trimmed.length > 4) {
         final headingText = trimmed.substring(2, trimmed.length - 2);
-        widgets.add(Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 4),
-          child: Text(
-            headingText,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Text(
+              headingText,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
-        ));
+        );
         continue;
       }
 
       // List item (baris yang dimulai dengan -)
       if (trimmed.startsWith('- ')) {
-        widgets.add(Padding(
-          padding: const EdgeInsets.only(left: 8, bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('• ',
-                  style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700)),
-              Expanded(
-                child: _buildRichText(trimmed.substring(2)),
-              ),
-            ],
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '• ',
+                  style: TextStyle(
+                    color: AppColors.green,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Expanded(child: _buildRichText(trimmed.substring(2))),
+              ],
+            ),
           ),
-        ));
+        );
         continue;
       }
 
       // Paragraf biasa
-      widgets.add(Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: _buildRichText(trimmed),
-      ));
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: _buildRichText(trimmed),
+        ),
+      );
     }
 
     return Column(
@@ -289,36 +311,42 @@ class ArticleDetailScreen extends StatelessWidget {
 
     for (final match in regex.allMatches(text)) {
       if (match.start > lastEnd) {
-        spans.add(TextSpan(
-          text: text.substring(lastEnd, match.start),
+        spans.add(
+          TextSpan(
+            text: text.substring(lastEnd, match.start),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              height: 1.7,
+            ),
+          ),
+        );
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+            height: 1.7,
+          ),
+        ),
+      );
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < text.length) {
+      spans.add(
+        TextSpan(
+          text: text.substring(lastEnd),
           style: const TextStyle(
             fontSize: 14,
             color: AppColors.textSecondary,
             height: 1.7,
           ),
-        ));
-      }
-      spans.add(TextSpan(
-        text: match.group(1),
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
-          height: 1.7,
         ),
-      ));
-      lastEnd = match.end;
-    }
-
-    if (lastEnd < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastEnd),
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppColors.textSecondary,
-          height: 1.7,
-        ),
-      ));
+      );
     }
 
     if (spans.isEmpty) {

@@ -32,39 +32,38 @@ class _ApotekerDashboardScreenState extends State<ApotekerDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _ApotekerHomeTab(onSwitchTab: (idx) => setState(() => _selectedIndex = idx)),
+      _ApotekerHomeTab(
+        onSwitchTab: (idx) => setState(() => _selectedIndex = idx),
+      ),
       const _ApotekerResepChatTab(),
       const _ApotekerOrdersStockTab(),
       const _ApotekerProfileTab(),
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: CurvedFooterBar(
         selectedIndex: _selectedIndex,
         onTap: (i) => setState(() => _selectedIndex = i),
         items: const [
           CurvedFooterItem(
-            icon: Icons.dashboard_rounded,
-            activeIcon: Icons.dashboard_rounded,
+            icon: AppIcons.dashboard_rounded,
+            activeIcon: AppIcons.dashboard_rounded,
             label: 'Dashboard',
           ),
           CurvedFooterItem(
-            icon: Icons.assignment_ind_rounded,
-            activeIcon: Icons.assignment_ind_rounded,
+            icon: AppIcons.assignment_ind_rounded,
+            activeIcon: AppIcons.assignment_ind_rounded,
             label: 'Resep & Chat',
           ),
           CurvedFooterItem(
-            icon: Icons.medication_rounded,
-            activeIcon: Icons.medication_rounded,
+            icon: AppIcons.medication_rounded,
+            activeIcon: AppIcons.medication_rounded,
             label: 'Pesanan & Stok',
           ),
           CurvedFooterItem(
-            icon: Icons.person_rounded,
-            activeIcon: Icons.person_rounded,
+            icon: AppIcons.person_rounded,
+            activeIcon: AppIcons.person_rounded,
             label: 'Profil',
           ),
         ],
@@ -94,14 +93,18 @@ class _ApotekerHomeTab extends StatelessWidget {
             .where((o) => o.orderStatus == OrderStatus.processing)
             .length;
         final paidRevenue = orders
-            .where((o) =>
-                o.paymentStatus == PaymentStatus.paid &&
-                o.orderStatus != OrderStatus.cancelled)
+            .where(
+              (o) =>
+                  o.paymentStatus == PaymentStatus.paid &&
+                  o.orderStatus != OrderStatus.cancelled,
+            )
             .fold<int>(0, (sum, o) => sum + o.total);
         final pendingRevenue = orders
-            .where((o) =>
-                o.paymentStatus == PaymentStatus.pending &&
-                o.orderStatus != OrderStatus.cancelled)
+            .where(
+              (o) =>
+                  o.paymentStatus == PaymentStatus.pending &&
+                  o.orderStatus != OrderStatus.cancelled,
+            )
             .fold<int>(0, (sum, o) => sum + o.total);
 
         final pendingPrescriptions = consultService.pendingPrescriptionCount;
@@ -121,9 +124,12 @@ class _ApotekerHomeTab extends StatelessWidget {
                   orderService.initFirestoreSync();
                   medService.initFirestoreSync();
                   consultService.initFirestoreSync();
-                  AppFeedback.showInfo(context, 'Data disinkronkan dari server.');
+                  AppFeedback.showInfo(
+                    context,
+                    'Data disinkronkan dari server.',
+                  );
                 },
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(AppIcons.refresh_rounded),
               ),
             ],
           ),
@@ -137,7 +143,7 @@ class _ApotekerHomeTab extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
+                    color: AppColors.green,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
@@ -149,13 +155,13 @@ class _ApotekerHomeTab extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppColors.textPrimary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text(
                           'TENAGA KEFARMASIAN',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
@@ -166,7 +172,7 @@ class _ApotekerHomeTab extends StatelessWidget {
                       Text(
                         'Selamat Bertugas,\n${user?.name ?? "Apoteker"}',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
                           height: 1.3,
@@ -175,7 +181,10 @@ class _ApotekerHomeTab extends StatelessWidget {
                       const SizedBox(height: 6),
                       const Text(
                         'Pastikan validasi resep, konsultasi pasien, dan penyiapan obat berjalan tepat dosis.',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -195,28 +204,28 @@ class _ApotekerHomeTab extends StatelessWidget {
                     _StatCard(
                       label: 'Resep Menunggu',
                       value: '$pendingPrescriptions',
-                      icon: Icons.assignment_late_rounded,
-                      color: const Color(0xFFFF9800),
+                      icon: AppIcons.assignment_late_rounded,
+                      color: AppColors.warning,
                       onTap: () => onSwitchTab(1),
                     ),
                     _StatCard(
                       label: 'Chat Konsultasi',
                       value: '$activeChats Aktif',
-                      icon: Icons.forum_rounded,
+                      icon: AppIcons.forum_rounded,
                       color: AppColors.cyan,
                       onTap: () => onSwitchTab(1),
                     ),
                     _StatCard(
                       label: 'Perlu Disiapkan',
                       value: '$processingCount Pesanan',
-                      icon: Icons.medication_liquid_rounded,
+                      icon: AppIcons.medication_liquid_rounded,
                       color: AppColors.green,
                       onTap: () => onSwitchTab(2),
                     ),
                     _StatCard(
                       label: 'Stok Menipis',
                       value: '$lowStockCount Obat',
-                      icon: Icons.warning_amber_rounded,
+                      icon: AppIcons.warning_amber_rounded,
                       color: AppColors.error,
                       onTap: () => onSwitchTab(2),
                     ),
@@ -240,7 +249,7 @@ class _ApotekerHomeTab extends StatelessWidget {
                       const Row(
                         children: [
                           Icon(
-                            Icons.account_balance_wallet_rounded,
+                            AppIcons.account_balance_wallet_rounded,
                             color: AppColors.green,
                             size: 20,
                           ),
@@ -300,7 +309,7 @@ class _ApotekerHomeTab extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFFFF9800),
+                                    color: AppColors.warning,
                                   ),
                                 ),
                               ],
@@ -330,7 +339,9 @@ class _ApotekerHomeTab extends StatelessWidget {
                     style: TextStyle(color: AppColors.textSecondary),
                   )
                 else
-                  ...consultService.prescriptions.take(3).map(
+                  ...consultService.prescriptions
+                      .take(3)
+                      .map(
                         (p) => Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Material(
@@ -446,8 +457,10 @@ class _ApotekerResepChatTab extends StatelessWidget {
                     const SizedBox(height: 12),
                     const Text(
                       'Foto Resep Dokter (ketuk untuk memperbesar):',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     PrescriptionImagePreview(
@@ -473,8 +486,9 @@ class _ApotekerResepChatTab extends StatelessWidget {
                           '${m.name} (Stok: ${m.stock})',
                           style: TextStyle(
                             fontSize: 11,
-                            color:
-                                active ? Colors.white : AppColors.textPrimary,
+                            color: active
+                                ? Colors.white
+                                : AppColors.textPrimary,
                           ),
                         ),
                         selected: active,
@@ -535,8 +549,8 @@ class _ApotekerResepChatTab extends StatelessWidget {
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.green,
-                            foregroundColor: Colors.white,
+                            backgroundColor: AppColors.brandGreen,
+                            foregroundColor: AppColors.textPrimary,
                             padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
                           onPressed: () async {
@@ -605,8 +619,10 @@ class _ApotekerResepChatTab extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final req = consultService.prescriptions[index];
                     final medNames = req.approvedMedicineIds
-                        .map((id) =>
-                            medService.getMedicineByIdSync(id)?.name ?? id)
+                        .map(
+                          (id) =>
+                              medService.getMedicineByIdSync(id)?.name ?? id,
+                        )
                         .join(', ');
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -683,7 +699,10 @@ class _ApotekerResepChatTab extends StatelessWidget {
                                 foregroundColor: Colors.white,
                               ),
                               onPressed: () => _showValidateModal(context, req),
-                              icon: const Icon(Icons.verified_outlined, size: 18),
+                              icon: const Icon(
+                                AppIcons.verified_outlined,
+                                size: 18,
+                              ),
                               label: Text(
                                 req.status == PrescriptionStatus.pending
                                     ? 'Periksa & Validasi Resep'
@@ -713,10 +732,11 @@ class _ApotekerResepChatTab extends StatelessWidget {
                       ),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor:
-                              AppColors.green.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.green.withValues(
+                            alpha: 0.12,
+                          ),
                           child: const Icon(
-                            Icons.person_rounded,
+                            AppIcons.person_rounded,
                             color: AppColors.green,
                           ),
                         ),
@@ -737,10 +757,11 @@ class _ApotekerResepChatTab extends StatelessWidget {
                         ),
                         trailing: Icon(
                           t.isResolved
-                              ? Icons.check_circle_rounded
-                              : Icons.mark_chat_unread_rounded,
-                          color:
-                              t.isResolved ? AppColors.green : AppColors.cyan,
+                              ? AppIcons.check_circle_rounded
+                              : AppIcons.mark_chat_unread_rounded,
+                          color: t.isResolved
+                              ? AppColors.green
+                              : AppColors.cyan,
                         ),
                         onTap: () {
                           Navigator.of(context).push(
@@ -833,8 +854,9 @@ class _ApotekerOrdersStockTab extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color:
-                                      o.orderStatus.color.withValues(alpha: 0.12),
+                                  color: o.orderStatus.color.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -893,11 +915,12 @@ class _ApotekerOrdersStockTab extends StatelessWidget {
                                   Expanded(
                                     child: ElevatedButton(
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.green,
-                                        foregroundColor: Colors.white,
+                                        backgroundColor: AppColors.brandGreen,
+                                        foregroundColor: AppColors.textPrimary,
                                       ),
                                       onPressed: () {
-                                        final next = o.pickupMethod ==
+                                        final next =
+                                            o.pickupMethod ==
                                                 PickupMethod.pickup
                                             ? OrderStatus.ready
                                             : OrderStatus.shipping;
@@ -931,11 +954,15 @@ class _ApotekerOrdersStockTab extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
-                                onPressed: () => Navigator.of(context).pushNamed(
-                                  AppRoutes.orderDetail,
-                                  arguments: o.id,
+                                onPressed: () =>
+                                    Navigator.of(context).pushNamed(
+                                      AppRoutes.orderDetail,
+                                      arguments: o.id,
+                                    ),
+                                icon: const Icon(
+                                  AppIcons.visibility_outlined,
+                                  size: 16,
                                 ),
-                                icon: const Icon(Icons.visibility_outlined, size: 16),
                                 label: const Text('Detail'),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 38),
@@ -1011,7 +1038,7 @@ class _ApotekerOrdersStockTab extends StatelessWidget {
                               );
                             },
                             icon: const Icon(
-                              Icons.add_circle_outline_rounded,
+                              AppIcons.add_circle_outline_rounded,
                               color: AppColors.cyan,
                             ),
                           ),
@@ -1051,7 +1078,7 @@ class _ApotekerProfileTab extends StatelessWidget {
               radius: 44,
               backgroundColor: AppColors.cyan.withValues(alpha: 0.15),
               child: const Icon(
-                Icons.medical_services_rounded,
+                AppIcons.medical_services_rounded,
                 size: 44,
                 color: AppColors.cyan,
               ),
@@ -1088,9 +1115,9 @@ class _ApotekerProfileTab extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              leading: const Icon(Icons.lock_outline, color: AppColors.cyan),
+              leading: const Icon(AppIcons.lock_outline, color: AppColors.cyan),
               title: const Text('Ubah Password'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+              trailing: const Icon(AppIcons.arrow_forward_ios, size: 14),
               onTap: () =>
                   Navigator.of(context).pushNamed(AppRoutes.changePassword),
             ),
@@ -1100,7 +1127,10 @@ class _ApotekerProfileTab extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              leading: const Icon(Icons.logout_rounded, color: AppColors.error),
+              leading: const Icon(
+                AppIcons.logout_rounded,
+                color: AppColors.error,
+              ),
               title: const Text(
                 'Keluar Akun',
                 style: TextStyle(
@@ -1111,8 +1141,9 @@ class _ApotekerProfileTab extends StatelessWidget {
               onTap: () async {
                 await AuthService().logout();
                 if (!context.mounted) return;
-                Navigator.of(context)
-                    .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
               },
             ),
           ],

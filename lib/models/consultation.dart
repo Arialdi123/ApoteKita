@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
-enum PrescriptionStatus {
-  pending,
-  approved,
-  rejected,
-}
+enum PrescriptionStatus { pending, approved, rejected }
 
 extension PrescriptionStatusExtension on PrescriptionStatus {
   String get label {
@@ -22,7 +18,7 @@ extension PrescriptionStatusExtension on PrescriptionStatus {
   Color get color {
     switch (this) {
       case PrescriptionStatus.pending:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case PrescriptionStatus.approved:
         return AppColors.green;
       case PrescriptionStatus.rejected:
@@ -33,11 +29,11 @@ extension PrescriptionStatusExtension on PrescriptionStatus {
   IconData get icon {
     switch (this) {
       case PrescriptionStatus.pending:
-        return Icons.hourglass_top_rounded;
+        return AppIcons.hourglass_top_rounded;
       case PrescriptionStatus.approved:
-        return Icons.verified_rounded;
+        return AppIcons.verified_rounded;
       case PrescriptionStatus.rejected:
-        return Icons.cancel_rounded;
+        return AppIcons.cancel_rounded;
     }
   }
 }
@@ -75,7 +71,8 @@ class PrescriptionRequest {
     this.isOrdered = false,
     this.imageUrl,
     this.imageBase64,
-  }) : approvedMedicineIds = approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
+  }) : approvedMedicineIds =
+           approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
 
   bool get hasImage =>
       (imageUrl != null && imageUrl!.isNotEmpty) ||
@@ -110,7 +107,9 @@ class PrescriptionRequest {
       doctorName: map['doctorName'] ?? '',
       clinicName: map['clinicName'] ?? '',
       notes: map['notes'] ?? '',
-      requestedMedicineIds: List<String>.from(map['requestedMedicineIds'] ?? []),
+      requestedMedicineIds: List<String>.from(
+        map['requestedMedicineIds'] ?? [],
+      ),
       approvedMedicineIds: List<String>.from(map['approvedMedicineIds'] ?? []),
       pharmacistNote: map['pharmacistNote'] ?? '',
       validatedBy: map['validatedBy'],
@@ -213,7 +212,8 @@ class ConsultationThread {
       updatedAt: map['updatedAt'] != null
           ? DateTime.tryParse(map['updatedAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
-      messages: (map['messages'] as List<dynamic>?)
+      messages:
+          (map['messages'] as List<dynamic>?)
               ?.map((m) => ChatMessage.fromMap(Map<String, dynamic>.from(m)))
               .toList() ??
           [],

@@ -131,8 +131,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
               color: AppColors.green,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.compare_arrows_rounded,
-                color: Colors.white, size: 18),
+            child: const Icon(
+              AppIcons.compare_arrows_rounded,
+              color: AppColors.textPrimary,
+              size: 18,
+            ),
           ),
           onPressed: () =>
               Navigator.of(context).pushNamed(AppRoutes.drugInteraction),
@@ -168,22 +171,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: TextField(
           controller: _searchController,
           focusNode: _searchFocus,
-          style: const TextStyle(
-            fontSize: 14,
-            color: AppColors.textPrimary,
-          ),
+          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: 'Cari nama obat...',
-            hintStyle: const TextStyle(
-              color: AppColors.textHint,
-              fontSize: 14,
+            hintStyle: const TextStyle(color: AppColors.textHint, fontSize: 14),
+            prefixIcon: const Icon(
+              AppIcons.search_rounded,
+              color: AppColors.cyan,
             ),
-            prefixIcon:
-                const Icon(Icons.search_rounded, color: AppColors.cyan),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.clear_rounded,
-                        color: AppColors.textSecondary, size: 18),
+                    icon: const Icon(
+                      AppIcons.clear_rounded,
+                      color: AppColors.textSecondary,
+                      size: 18,
+                    ),
                     onPressed: () {
                       _searchController.clear();
                       _searchFocus.unfocus();
@@ -239,7 +241,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     if (_filteredMedicines.isEmpty) {
       return EmptyStateWidget(
-        icon: Icons.search_off_rounded,
+        icon: AppIcons.search_off_rounded,
         title: 'Obat tidak ditemukan',
         subtitle:
             'Coba gunakan nama atau kata kunci lain.\nPastikan penulisan sudah benar.',
@@ -279,10 +281,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
               final med = _filteredMedicines[i];
               return MedicineCard(
                 medicine: med,
-                onTap: () => Navigator.of(context).pushNamed(
-                  AppRoutes.medicineDetail,
-                  arguments: med.id,
-                ),
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.medicineDetail, arguments: med.id),
               );
             },
           ),

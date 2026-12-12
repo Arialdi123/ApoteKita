@@ -164,8 +164,7 @@ class _LoginScreenState extends State<LoginScreen>
         );
       }
     } else {
-      if (result.message != null &&
-          !result.message!.contains('dibatalkan')) {
+      if (result.message != null && !result.message!.contains('dibatalkan')) {
         AppFeedback.showError(context, result.message!);
       }
     }
@@ -282,9 +281,7 @@ class _LoginScreenState extends State<LoginScreen>
                         const SizedBox(height: 12),
 
                         // ── Tombol Masuk dengan Nomor HP ────────────────────
-                        PhoneSignInButton(
-                          onPressed: _openPhoneAuthSheet,
-                        ),
+                        PhoneSignInButton(onPressed: _openPhoneAuthSheet),
 
                         const SizedBox(height: 28),
 
@@ -300,8 +297,9 @@ class _LoginScreenState extends State<LoginScreen>
                               ),
                             ),
                             InkWell(
-                              onTap: () => Navigator.of(context)
-                                  .pushNamed(AppRoutes.register),
+                              onTap: () => Navigator.of(
+                                context,
+                              ).pushNamed(AppRoutes.register),
                               borderRadius: BorderRadius.circular(4),
                               child: const Padding(
                                 padding: EdgeInsets.symmetric(
@@ -363,8 +361,10 @@ class _LoginScreenState extends State<LoginScreen>
               focusNode: _emailFocus,
               onFieldSubmitted: (_) =>
                   FocusScope.of(context).requestFocus(_passwordFocus),
-              prefixIcon:
-                  const Icon(Icons.email_outlined, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.email_outlined,
+                color: AppColors.cyan,
+              ),
               validator: _validateEmail,
             ),
           ),
@@ -382,14 +382,16 @@ class _LoginScreenState extends State<LoginScreen>
               textInputAction: TextInputAction.done,
               focusNode: _passwordFocus,
               onFieldSubmitted: (_) => _handleEmailLogin(),
-              prefixIcon:
-                  const Icon(Icons.lock_outline, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.lock_outline,
+                color: AppColors.cyan,
+              ),
               validator: _validatePassword,
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? AppIcons.visibility_outlined
+                      : AppIcons.visibility_off_outlined,
                   color: AppColors.textSecondary,
                   size: 20,
                 ),
@@ -405,8 +407,8 @@ class _LoginScreenState extends State<LoginScreen>
           Align(
             alignment: Alignment.centerRight,
             child: InkWell(
-              onTap: () => Navigator.of(context)
-                  .pushNamed(AppRoutes.forgotPassword),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.forgotPassword),
               borderRadius: BorderRadius.circular(4),
               child: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
@@ -439,8 +441,8 @@ class _LoginScreenState extends State<LoginScreen>
     final roles = [
       ('Pengguna', 'user@apotekkita.com', AppColors.green),
       ('Apoteker', 'apoteker@apotekkita.com', AppColors.cyan),
-      ('Pegawai', 'pegawai@apotekkita.com', const Color(0xFF7B61FF)),
-      ('Admin', 'admin@apotekkita.com', const Color(0xFF1A1A2E)),
+      ('Pegawai', 'pegawai@apotekkita.com', AppColors.cyan),
+      ('Admin', 'admin@apotekkita.com', AppColors.textPrimary),
     ];
 
     return Container(
@@ -490,12 +492,7 @@ class _LoginScreenState extends State<LoginScreen>
   Widget _buildDivider() {
     return const Row(
       children: [
-        Expanded(
-          child: Divider(
-            color: Color(0xFFE2E8F0),
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
@@ -507,12 +504,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
         ),
-        Expanded(
-          child: Divider(
-            color: Color(0xFFE2E8F0),
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
       ],
     );
   }

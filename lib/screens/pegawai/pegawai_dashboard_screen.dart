@@ -36,32 +36,29 @@ class _PegawaiDashboardScreenState extends State<PegawaiDashboardScreen> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: CurvedFooterBar(
         selectedIndex: _selectedIndex,
         onTap: (i) => setState(() => _selectedIndex = i),
         items: const [
           CurvedFooterItem(
-            icon: Icons.storefront_rounded,
-            activeIcon: Icons.storefront_rounded,
+            icon: AppIcons.storefront_rounded,
+            activeIcon: AppIcons.storefront_rounded,
             label: 'Operasional',
           ),
           CurvedFooterItem(
-            icon: Icons.local_shipping_rounded,
-            activeIcon: Icons.local_shipping_rounded,
+            icon: AppIcons.local_shipping_rounded,
+            activeIcon: AppIcons.local_shipping_rounded,
             label: 'Pesanan',
           ),
           CurvedFooterItem(
-            icon: Icons.inventory_2_rounded,
-            activeIcon: Icons.inventory_2_rounded,
+            icon: AppIcons.inventory_2_rounded,
+            activeIcon: AppIcons.inventory_2_rounded,
             label: 'Stok Gudang',
           ),
           CurvedFooterItem(
-            icon: Icons.person_rounded,
-            activeIcon: Icons.person_rounded,
+            icon: AppIcons.person_rounded,
+            activeIcon: AppIcons.person_rounded,
             label: 'Profil',
           ),
         ],
@@ -87,22 +84,28 @@ class _PegawaiOverviewTab extends StatelessWidget {
       builder: (context, _) {
         final orders = orderService.orders;
         final waitingPay = orders
-            .where((o) =>
-                o.paymentStatus == PaymentStatus.pending &&
-                o.orderStatus != OrderStatus.cancelled)
+            .where(
+              (o) =>
+                  o.paymentStatus == PaymentStatus.pending &&
+                  o.orderStatus != OrderStatus.cancelled,
+            )
             .length;
         final needPack = orders
             .where((o) => o.orderStatus == OrderStatus.processing)
             .length;
         final readyOrShip = orders
-            .where((o) =>
-                o.orderStatus == OrderStatus.ready ||
-                o.orderStatus == OrderStatus.shipping)
+            .where(
+              (o) =>
+                  o.orderStatus == OrderStatus.ready ||
+                  o.orderStatus == OrderStatus.shipping,
+            )
             .length;
         final activeComplaints = orders
-            .where((o) =>
-                o.problemReport != null &&
-                o.problemReport!.status != 'Selesai Ditangani')
+            .where(
+              (o) =>
+                  o.problemReport != null &&
+                  o.problemReport!.status != 'Selesai Ditangani',
+            )
             .length;
 
         return Scaffold(
@@ -117,9 +120,12 @@ class _PegawaiOverviewTab extends StatelessWidget {
                 onPressed: () {
                   orderService.initFirestoreSync();
                   medService.initFirestoreSync();
-                  AppFeedback.showInfo(context, 'Data pesanan & stok diperbarui.');
+                  AppFeedback.showInfo(
+                    context,
+                    'Data pesanan & stok diperbarui.',
+                  );
                 },
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(AppIcons.refresh_rounded),
               ),
             ],
           ),
@@ -132,7 +138,7 @@ class _PegawaiOverviewTab extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
+                    color: AppColors.green,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
@@ -144,13 +150,13 @@ class _PegawaiOverviewTab extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppColors.textPrimary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text(
                           'STAF OPERASIONAL & KASIR',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
@@ -161,7 +167,7 @@ class _PegawaiOverviewTab extends StatelessWidget {
                       Text(
                         'Halo, ${user?.name ?? "Pegawai"}!',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                         ),
@@ -169,7 +175,10 @@ class _PegawaiOverviewTab extends StatelessWidget {
                       const SizedBox(height: 4),
                       const Text(
                         'Kelola pembayaran kasir, pengemasan, pengiriman kurir, dan stok gudang apotek.',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -188,28 +197,28 @@ class _PegawaiOverviewTab extends StatelessWidget {
                     _PegawaiKpiCard(
                       label: 'Belum Lunas',
                       value: '$waitingPay Pesanan',
-                      icon: Icons.payments_outlined,
-                      color: const Color(0xFFFF9800),
+                      icon: AppIcons.payments_outlined,
+                      color: AppColors.warning,
                       onTap: () => onSwitchTab(1),
                     ),
                     _PegawaiKpiCard(
                       label: 'Perlu Dikemas',
                       value: '$needPack Pesanan',
-                      icon: Icons.inventory_rounded,
+                      icon: AppIcons.inventory_rounded,
                       color: AppColors.cyan,
                       onTap: () => onSwitchTab(1),
                     ),
                     _PegawaiKpiCard(
                       label: 'Siap / Dikirim',
                       value: '$readyOrShip Pesanan',
-                      icon: Icons.moped_rounded,
-                      color: const Color(0xFF7B61FF),
+                      icon: AppIcons.moped_rounded,
+                      color: AppColors.cyan,
                       onTap: () => onSwitchTab(1),
                     ),
                     _PegawaiKpiCard(
                       label: 'Komplain Aktif',
                       value: '$activeComplaints Laporan',
-                      icon: Icons.report_problem_outlined,
+                      icon: AppIcons.report_problem_outlined,
                       color: AppColors.error,
                       onTap: () => onSwitchTab(1),
                     ),
@@ -229,9 +238,11 @@ class _PegawaiOverviewTab extends StatelessWidget {
                 const SizedBox(height: 10),
 
                 ...orders
-                    .where((o) =>
-                        o.orderStatus != OrderStatus.completed &&
-                        o.orderStatus != OrderStatus.cancelled)
+                    .where(
+                      (o) =>
+                          o.orderStatus != OrderStatus.completed &&
+                          o.orderStatus != OrderStatus.cancelled,
+                    )
                     .take(5)
                     .map(
                       (o) => Padding(
@@ -245,8 +256,9 @@ class _PegawaiOverviewTab extends StatelessWidget {
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor:
-                                  o.orderStatus.color.withValues(alpha: 0.12),
+                              backgroundColor: o.orderStatus.color.withValues(
+                                alpha: 0.12,
+                              ),
                               child: Icon(
                                 o.pickupMethod.icon,
                                 color: o.orderStatus.color,
@@ -266,7 +278,9 @@ class _PegawaiOverviewTab extends StatelessWidget {
                               '${o.pickupMethod.label} • ${o.orderStatus.label}',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(
+                              AppIcons.chevron_right_rounded,
+                            ),
                             onTap: () => onSwitchTab(1),
                           ),
                         ),
@@ -350,7 +364,7 @@ class _PegawaiOrdersTabState extends State<_PegawaiOrdersTab> {
                     return ChoiceChip(
                       label: Text(_filters[i]),
                       selected: selected,
-                      selectedColor: const Color(0xFF7B61FF),
+                      selectedColor: AppColors.cyan,
                       labelStyle: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -549,7 +563,7 @@ class _StaffOrderActionCard extends StatelessWidget {
                 if (order.paymentStatus == PaymentStatus.pending)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF9800),
+                      backgroundColor: AppColors.warning,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 40),
                     ),
@@ -563,7 +577,7 @@ class _StaffOrderActionCard extends StatelessWidget {
                         'Pembayaran ${order.id} diverifikasi Lunas!',
                       );
                     },
-                    icon: const Icon(Icons.verified_rounded, size: 16),
+                    icon: const Icon(AppIcons.verified_rounded, size: 16),
                     label: const Text('Verifikasi Lunas'),
                   ),
                 if (order.orderStatus == OrderStatus.processing)
@@ -594,8 +608,8 @@ class _StaffOrderActionCard extends StatelessWidget {
                     order.orderStatus == OrderStatus.shipping)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
                       minimumSize: const Size(0, 40),
                     ),
                     onPressed: () {
@@ -605,7 +619,7 @@ class _StaffOrderActionCard extends StatelessWidget {
                         'Pesanan ${order.id} telah diselesaikan!',
                       );
                     },
-                    icon: const Icon(Icons.task_alt_rounded, size: 16),
+                    icon: const Icon(AppIcons.task_alt_rounded, size: 16),
                     label: const Text('Selesaikan Pesanan'),
                   ),
                 OutlinedButton(
@@ -641,18 +655,14 @@ class _StaffOrderActionCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: DownloadReceiptButton(
-                  order: order,
-                  compact: true,
-                ),
+                child: DownloadReceiptButton(order: order, compact: true),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.orderDetail,
-                  arguments: order.id,
-                ),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
+                onPressed: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.orderDetail, arguments: order.id),
+                icon: const Icon(AppIcons.visibility_outlined, size: 16),
                 label: const Text('Detail'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 38),
@@ -689,9 +699,7 @@ class _PegawaiInventoryTabState extends State<_PegawaiInventoryTab> {
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Jumlah Stok Baru',
-          ),
+          decoration: const InputDecoration(labelText: 'Jumlah Stok Baru'),
         ),
         actions: [
           TextButton(
@@ -779,8 +787,9 @@ class _PegawaiInventoryTabState extends State<_PegawaiInventoryTab> {
                               color: low
                                   ? AppColors.error
                                   : AppColors.textSecondary,
-                              fontWeight:
-                                  low ? FontWeight.w700 : FontWeight.normal,
+                              fontWeight: low
+                                  ? FontWeight.w700
+                                  : FontWeight.normal,
                             ),
                           ),
                         ],
@@ -804,7 +813,7 @@ class _PegawaiInventoryTabState extends State<_PegawaiInventoryTab> {
                     IconButton(
                       tooltip: 'Ubah Manual',
                       onPressed: () => _showRestockDialog(context, m),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      icon: const Icon(AppIcons.edit_outlined, size: 20),
                     ),
                   ],
                 ),
@@ -837,11 +846,11 @@ class _PegawaiProfileTab extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 44,
-              backgroundColor: const Color(0xFF7B61FF).withValues(alpha: 0.15),
+              backgroundColor: AppColors.cyan.withValues(alpha: 0.15),
               child: const Icon(
-                Icons.badge_rounded,
+                AppIcons.badge_rounded,
                 size: 44,
-                color: Color(0xFF7B61FF),
+                color: AppColors.cyan,
               ),
             ),
             const SizedBox(height: 12),
@@ -858,13 +867,13 @@ class _PegawaiProfileTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF7B61FF).withValues(alpha: 0.12),
+                color: AppColors.cyan.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text(
                 'Role: Pegawai Apotek',
                 style: TextStyle(
-                  color: Color(0xFF7B61FF),
+                  color: AppColors.cyan,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -876,9 +885,9 @@ class _PegawaiProfileTab extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              leading: const Icon(Icons.lock_outline, color: Color(0xFF7B61FF)),
+              leading: const Icon(AppIcons.lock_outline, color: AppColors.cyan),
               title: const Text('Ubah Password'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+              trailing: const Icon(AppIcons.arrow_forward_ios, size: 14),
               onTap: () =>
                   Navigator.of(context).pushNamed(AppRoutes.changePassword),
             ),
@@ -888,7 +897,10 @@ class _PegawaiProfileTab extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              leading: const Icon(Icons.logout_rounded, color: AppColors.error),
+              leading: const Icon(
+                AppIcons.logout_rounded,
+                color: AppColors.error,
+              ),
               title: const Text(
                 'Keluar Akun',
                 style: TextStyle(
@@ -899,8 +911,9 @@ class _PegawaiProfileTab extends StatelessWidget {
               onTap: () async {
                 await AuthService().logout();
                 if (!context.mounted) return;
-                Navigator.of(context)
-                    .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
               },
             ),
           ],

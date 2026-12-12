@@ -197,7 +197,11 @@ class _RegisterScreenState extends State<RegisterScreen>
                 color: AppColors.green,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check, color: Colors.white, size: 36),
+              child: const Icon(
+                AppIcons.check,
+                color: AppColors.textPrimary,
+                size: 36,
+              ),
             ),
             const SizedBox(height: 20),
             const Text(
@@ -234,7 +238,8 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // ─── Validators ───────────────────────────────────────────────────────────
   String? _validateName(String? val) {
-    if (val == null || val.trim().isEmpty) return 'Nama lengkap tidak boleh kosong.';
+    if (val == null || val.trim().isEmpty)
+      return 'Nama lengkap tidak boleh kosong.';
     if (val.trim().length < 2) return 'Nama minimal 2 karakter.';
     return null;
   }
@@ -247,7 +252,8 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   String? _validatePhone(String? val) {
-    if (val == null || val.trim().isEmpty) return 'Nomor HP tidak boleh kosong.';
+    if (val == null || val.trim().isEmpty)
+      return 'Nomor HP tidak boleh kosong.';
     final cleaned = val.replaceAll(RegExp(r'[\s\-]'), '');
     if (cleaned.length < 9 || cleaned.length > 15) {
       return 'Nomor HP tidak valid (9-15 digit).';
@@ -262,8 +268,10 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   String? _validateConfirmPassword(String? val) {
-    if (val == null || val.isEmpty) return 'Konfirmasi password tidak boleh kosong.';
-    if (val != _passwordController.text) return 'Konfirmasi password tidak cocok.';
+    if (val == null || val.isEmpty)
+      return 'Konfirmasi password tidak boleh kosong.';
+    if (val != _passwordController.text)
+      return 'Konfirmasi password tidak cocok.';
     return null;
   }
 
@@ -278,7 +286,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+            icon: const Icon(AppIcons.arrow_back_ios_new, size: 18),
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: const Text(
@@ -347,9 +355,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                         const SizedBox(height: 12),
 
                         // ── Tombol Phone Auth ───────────────────────────────
-                        PhoneSignInButton(
-                          onPressed: _openPhoneAuthSheet,
-                        ),
+                        PhoneSignInButton(onPressed: _openPhoneAuthSheet),
 
                         const SizedBox(height: 24),
 
@@ -427,8 +433,10 @@ class _RegisterScreenState extends State<RegisterScreen>
               focusNode: _nameFocus,
               onFieldSubmitted: (_) =>
                   FocusScope.of(context).requestFocus(_emailFocus),
-              prefixIcon:
-                  const Icon(Icons.person_outline, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.person_outline,
+                color: AppColors.cyan,
+              ),
               validator: _validateName,
             ),
           ),
@@ -447,8 +455,10 @@ class _RegisterScreenState extends State<RegisterScreen>
               focusNode: _emailFocus,
               onFieldSubmitted: (_) =>
                   FocusScope.of(context).requestFocus(_phoneFocus),
-              prefixIcon:
-                  const Icon(Icons.email_outlined, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.email_outlined,
+                color: AppColors.cyan,
+              ),
               validator: _validateEmail,
             ),
           ),
@@ -467,8 +477,10 @@ class _RegisterScreenState extends State<RegisterScreen>
               focusNode: _phoneFocus,
               onFieldSubmitted: (_) =>
                   FocusScope.of(context).requestFocus(_passwordFocus),
-              prefixIcon:
-                  const Icon(Icons.phone_outlined, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.phone_outlined,
+                color: AppColors.cyan,
+              ),
               validator: _validatePhone,
             ),
           ),
@@ -487,14 +499,16 @@ class _RegisterScreenState extends State<RegisterScreen>
               focusNode: _passwordFocus,
               onFieldSubmitted: (_) =>
                   FocusScope.of(context).requestFocus(_confirmFocus),
-              prefixIcon:
-                  const Icon(Icons.lock_outline, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.lock_outline,
+                color: AppColors.cyan,
+              ),
               validator: _validatePassword,
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? AppIcons.visibility_outlined
+                      : AppIcons.visibility_off_outlined,
                   color: AppColors.textSecondary,
                   size: 20,
                 ),
@@ -517,14 +531,16 @@ class _RegisterScreenState extends State<RegisterScreen>
               textInputAction: TextInputAction.done,
               focusNode: _confirmFocus,
               onFieldSubmitted: (_) => _handleRegister(),
-              prefixIcon:
-                  const Icon(Icons.lock_outline, color: AppColors.cyan),
+              prefixIcon: const Icon(
+                AppIcons.lock_outline,
+                color: AppColors.cyan,
+              ),
               validator: _validateConfirmPassword,
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureConfirm
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? AppIcons.visibility_outlined
+                      : AppIcons.visibility_off_outlined,
                   color: AppColors.textSecondary,
                   size: 20,
                 ),
@@ -550,12 +566,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   Widget _buildDivider() {
     return const Row(
       children: [
-        Expanded(
-          child: Divider(
-            color: Color(0xFFE2E8F0),
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
@@ -567,12 +578,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             ),
           ),
         ),
-        Expanded(
-          child: Divider(
-            color: Color(0xFFE2E8F0),
-            thickness: 1,
-          ),
-        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
       ],
     );
   }

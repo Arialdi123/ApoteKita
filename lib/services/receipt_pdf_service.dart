@@ -99,7 +99,8 @@ class ReceiptPdfService {
     bool loadAssetLogo = true,
     bool compress = true,
   }) async {
-    final resolvedCustomer = (customerName != null && customerName.trim().isNotEmpty)
+    final resolvedCustomer =
+        (customerName != null && customerName.trim().isNotEmpty)
         ? customerName.trim()
         : await resolveCustomerName(order);
     final resolvedLogo =
@@ -111,16 +112,19 @@ class ReceiptPdfService {
       compress: compress,
     );
 
-    final brandGreen = PdfColor.fromHex('#00B14F');
-    final brandCyan = PdfColor.fromHex('#009EB5');
+    final brandGreen = PdfColor.fromHex('#6CE421');
+    final brandCyan = PdfColor.fromHex('#0CA9BA');
     final darkText = PdfColor.fromHex('#1E293B');
     final mutedText = PdfColor.fromHex('#64748B');
     final borderGrey = PdfColor.fromHex('#CBD5E1');
     final lightBg = PdfColor.fromHex('#F8FAFC');
 
-    final formattedDate = sanitizePdfText(formatIndonesianDateTime(order.createdAt));
-    final formattedShipping =
-        order.shippingCost == 0 ? 'Rp0 (Gratis)' : formatRupiah(order.shippingCost);
+    final formattedDate = sanitizePdfText(
+      formatIndonesianDateTime(order.createdAt),
+    );
+    final formattedShipping = order.shippingCost == 0
+        ? 'Rp0 (Gratis)'
+        : formatRupiah(order.shippingCost);
     final safeOrderId = sanitizePdfText(order.id);
     final safeCustomer = sanitizePdfText(resolvedCustomer);
 
@@ -239,24 +243,67 @@ class ReceiptPdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                _infoRow('Nomor Pesanan', safeOrderId, darkText, mutedText, boldValue: true),
+                _infoRow(
+                  'Nomor Pesanan',
+                  safeOrderId,
+                  darkText,
+                  mutedText,
+                  boldValue: true,
+                ),
                 pw.SizedBox(height: 6),
-                _infoRow('Tanggal Transaksi', formattedDate, darkText, mutedText),
+                _infoRow(
+                  'Tanggal Transaksi',
+                  formattedDate,
+                  darkText,
+                  mutedText,
+                ),
                 pw.SizedBox(height: 6),
-                _infoRow('Nama Pelanggan', safeCustomer, darkText, mutedText, boldValue: true),
+                _infoRow(
+                  'Nama Pelanggan',
+                  safeCustomer,
+                  darkText,
+                  mutedText,
+                  boldValue: true,
+                ),
                 pw.SizedBox(height: 6),
-                _infoRow('Metode Pengambilan', sanitizePdfText(order.pickupMethod.label), darkText, mutedText),
+                _infoRow(
+                  'Metode Pengambilan',
+                  sanitizePdfText(order.pickupMethod.label),
+                  darkText,
+                  mutedText,
+                ),
                 if (order.deliveryAddress != null &&
                     order.deliveryAddress!.trim().isNotEmpty) ...[
                   pw.SizedBox(height: 6),
-                  _infoRow('Alamat Pengiriman', sanitizePdfText(order.deliveryAddress!), darkText, mutedText),
+                  _infoRow(
+                    'Alamat Pengiriman',
+                    sanitizePdfText(order.deliveryAddress!),
+                    darkText,
+                    mutedText,
+                  ),
                 ],
                 pw.SizedBox(height: 6),
-                _infoRow('Metode Pembayaran', sanitizePdfText(order.paymentMethod.label), darkText, mutedText),
+                _infoRow(
+                  'Metode Pembayaran',
+                  sanitizePdfText(order.paymentMethod.label),
+                  darkText,
+                  mutedText,
+                ),
                 pw.SizedBox(height: 6),
-                _infoRow('Status Pembayaran', sanitizePdfText(order.paymentStatus.label), darkText, mutedText, boldValue: true),
+                _infoRow(
+                  'Status Pembayaran',
+                  sanitizePdfText(order.paymentStatus.label),
+                  darkText,
+                  mutedText,
+                  boldValue: true,
+                ),
                 pw.SizedBox(height: 6),
-                _infoRow('Status Pesanan', sanitizePdfText(order.orderStatus.label), darkText, mutedText),
+                _infoRow(
+                  'Status Pesanan',
+                  sanitizePdfText(order.orderStatus.label),
+                  darkText,
+                  mutedText,
+                ),
               ],
             ),
           ),
@@ -283,7 +330,10 @@ class ReceiptPdfService {
               color: darkText,
             ),
             cellStyle: pw.TextStyle(fontSize: 10, color: darkText),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            cellPadding: const pw.EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 7,
+            ),
             columnWidths: {
               0: const pw.FlexColumnWidth(3.4),
               1: const pw.FlexColumnWidth(0.9),
@@ -296,7 +346,12 @@ class ReceiptPdfService {
               2: pw.Alignment.centerRight,
               3: pw.Alignment.centerRight,
             },
-            headers: const ['Nama Obat / Produk', 'Qty', 'Harga Satuan', 'Subtotal'],
+            headers: const [
+              'Nama Obat / Produk',
+              'Qty',
+              'Harga Satuan',
+              'Subtotal',
+            ],
             data: order.items.map((item) {
               final unitInfo = item.unit.isNotEmpty
                   ? ' (${sanitizePdfText(item.unit)})'
@@ -322,7 +377,11 @@ class ReceiptPdfService {
             ),
             child: pw.Column(
               children: [
-                _summaryRow('Subtotal Produk', formatRupiah(order.subtotal), darkText),
+                _summaryRow(
+                  'Subtotal Produk',
+                  formatRupiah(order.subtotal),
+                  darkText,
+                ),
                 pw.SizedBox(height: 6),
                 _summaryRow('Ongkos Kirim', formattedShipping, darkText),
                 pw.Divider(color: borderGrey, height: 16),
@@ -425,23 +484,14 @@ class ReceiptPdfService {
 
     if (kIsWeb) {
       // Di Web (Chrome), sharePdf langsung mengunduh file PDF; fallback ke layoutPdf jika diperlukan.
-      final shared = await Printing.sharePdf(
-        bytes: bytes,
-        filename: fileName,
-      );
+      final shared = await Printing.sharePdf(bytes: bytes, filename: fileName);
       if (!shared) {
-        await Printing.layoutPdf(
-          onLayout: (_) async => bytes,
-          name: fileName,
-        );
+        await Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName);
       }
       return;
     }
 
     // Di Android / mobile, layoutPdf membuka preview PDF bawaan dengan opsi Save as PDF & Print.
-    await Printing.layoutPdf(
-      onLayout: (_) async => bytes,
-      name: fileName,
-    );
+    await Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName);
   }
 }

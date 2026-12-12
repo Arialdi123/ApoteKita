@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'app/theme.dart';
 import 'app/routes.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final bool navigateWhenComplete;
+
+  const SplashScreen({super.key, this.navigateWhenComplete = true});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -12,14 +15,15 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
   // ─── Controllers ────────────────────────────────────────────────────────────
-  late AnimationController _kController;      // FASE 1 : K muncul
-  late AnimationController _plusController;   // FASE 2 : Plus masuk dari kiri
+  late AnimationController _kController; // FASE 1 : K masuk dari kanan
+  late AnimationController _plusController; // FASE 1 : Plus masuk dari kiri
   late AnimationController _bounceController; // FASE 3 : logo bounce
-  late AnimationController _textController;   // FASE 4 : teks ApoteKita
+  late AnimationController _textController; // FASE 4 : teks ApoteKita
 
   // ─── Fase 1 : K fade + scale ─────────────────────────────────────────────
   late Animation<double> _kFade;
   late Animation<double> _kScale;
+  late Animation<double> _kSlide;
 
   // ─── Fase 2 : Plus slide dari kiri + fade ────────────────────────────────
   late Animation<double> _plusSlide;
@@ -39,22 +43,23 @@ class _SplashScreenState extends State<SplashScreen>
     // ── FASE 1: K muncul (700 ms) ──────────────────────────────────────────
     _kController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 850),
     );
 
-    _kFade = CurvedAnimation(
-      parent: _kController,
-      curve: Curves.easeOut,
+    _kFade = CurvedAnimation(parent: _kController, curve: Curves.easeOutCubic);
+
+    _kScale = Tween<double>(
+      begin: 0.72,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _kController, curve: Curves.easeOutBack));
+    _kSlide = Tween<double>(begin: 280.0, end: 0.0).animate(
+      CurvedAnimation(parent: _kController, curve: Curves.easeOutCubic),
     );
 
-    _kScale = Tween<double>(begin: 0.3, end: 1.0).animate(
-      CurvedAnimation(parent: _kController, curve: Curves.easeOutBack),
-    );
-
-    // ── FASE 2: Plus masuk dari kiri (600 ms) ──────────────────────────────
+    // ── FASE 1: Plus masuk dari kiri bersamaan dengan K ───────────────────
     _plusController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 850),
     );
 
     // Stack width=210 → center x=105.
@@ -79,18 +84,24 @@ class _SplashScreenState extends State<SplashScreen>
 
     _logoScale = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.08)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 1.08,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 40,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.08, end: 0.96)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 1.08,
+          end: 0.96,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 30,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0.96, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween<double>(
+          begin: 0.96,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 30,
       ),
     ]).animate(_bounceController);
@@ -101,59 +112,41 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 600),
     );
 
-    _textFade = CurvedAnimation(
-      parent: _textController,
-      curve: Curves.easeOut,
-    );
+    _textFade = CurvedAnimation(parent: _textController, curve: Curves.easeOut);
 
-    _textSlide = Tween<double>(begin: 20.0, end: 0.0).animate(
-      CurvedAnimation(parent: _textController, curve: Curves.easeOut),
-    );
+    _textSlide = Tween<double>(
+      begin: 20.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _textController, curve: Curves.easeOut));
 
-    // ── Jalankan rangkaian animasi secara berurutan ─────────────────────────
+    // ── Jalankan rangkaian animasi ─────────────────────────────────────────
     _runAnimationSequence();
   }
 
   /// Menjalankan semua fase animasi secara berurutan dengan jeda di antara fase.
   Future<void> _runAnimationSequence() async {
-    // Jeda singkat agar Flutter selesai render frame pertama
-    await Future.delayed(const Duration(milliseconds: 200));
-    if (!mounted) return;
+    try {
+      await Future.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
 
-    // FASE 1 – K muncul
-    await _kController.forward();
-    if (!mounted) return;
+      await Future.wait([_kController.forward(), _plusController.forward()]);
+      if (!mounted) return;
 
-    // Jeda kecil sebelum Plus masuk
-    await Future.delayed(const Duration(milliseconds: 100));
-    if (!mounted) return;
+      await _bounceController.forward();
+      if (!mounted) return;
 
-    // FASE 2 – Plus masuk dari kiri
-    await _plusController.forward();
-    if (!mounted) return;
+      await _textController.forward();
+      if (!mounted) return;
 
-    // Jeda kecil sebelum bounce
-    await Future.delayed(const Duration(milliseconds: 80));
-    if (!mounted) return;
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (!mounted) return;
 
-    // FASE 3 – Bounce logo
-    await _bounceController.forward();
-    if (!mounted) return;
-
-    // Jeda sebelum teks muncul
-    await Future.delayed(const Duration(milliseconds: 150));
-    if (!mounted) return;
-
-    // FASE 4 – Teks ApoteKita muncul
-    await _textController.forward();
-    if (!mounted) return;
-
-    // TAHAN – logo + teks terlihat selama ~1.5 detik
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-
-    // ── Navigasi ke LoginScreen ──────────────────────────────────────────────
-    Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+      if (widget.navigateWhenComplete) {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+      }
+    } on TickerCanceled {
+      // The splash can be replaced as soon as Firebase resolves authentication.
+    }
   }
 
   @override
@@ -168,7 +161,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: Center(
         child: AnimatedBuilder(
           animation: Listenable.merge([
@@ -215,13 +208,16 @@ class _SplashScreenState extends State<SplashScreen>
                           bottom: 0,
                           child: Opacity(
                             opacity: _kFade.value.clamp(0.0, 1.0),
-                            child: Transform.scale(
-                              scale: _kScale.value,
-                              alignment: Alignment.center,
-                              child: SvgPicture.asset(
-                                'assets/logo/K.svg',
-                                height: 150,
-                                fit: BoxFit.contain,
+                            child: Transform.translate(
+                              offset: Offset(_kSlide.value, 0),
+                              child: Transform.scale(
+                                scale: _kScale.value,
+                                alignment: Alignment.center,
+                                child: SvgPicture.asset(
+                                  'assets/logo/K.svg',
+                                  height: 150,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                             ),
                           ),
@@ -275,7 +271,7 @@ class _SplashScreenState extends State<SplashScreen>
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF10B981), // Emerald Green
+                              color: AppColors.brandGreen,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -284,7 +280,7 @@ class _SplashScreenState extends State<SplashScreen>
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0284C7), // Medical Blue
+                              color: AppColors.cyan,
                               letterSpacing: 0.5,
                             ),
                           ),

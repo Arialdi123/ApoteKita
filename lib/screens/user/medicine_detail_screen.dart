@@ -13,10 +13,7 @@ import '../../widgets/order_widgets.dart';
 class MedicineDetailScreen extends StatefulWidget {
   final String? medicineId;
 
-  const MedicineDetailScreen({
-    super.key,
-    this.medicineId,
-  });
+  const MedicineDetailScreen({super.key, this.medicineId});
 
   @override
   State<MedicineDetailScreen> createState() => _MedicineDetailScreenState();
@@ -71,8 +68,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           children: [
             Icon(
               result.success
-                  ? Icons.check_circle_rounded
-                  : Icons.error_outline_rounded,
+                  ? AppIcons.check_circle_rounded
+                  : AppIcons.error_outline_rounded,
               color: Colors.white,
               size: 20,
             ),
@@ -102,7 +99,9 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           content: const Text('Stok obat habis.'),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
       return;
@@ -120,18 +119,14 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.green),
-        ),
+        body: Center(child: CircularProgressIndicator(color: AppColors.green)),
       );
     }
 
     if (_errorMessage != null || _medicine == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(
-          child: Text(_errorMessage ?? 'Obat tidak ditemukan.'),
-        ),
+        body: Center(child: Text(_errorMessage ?? 'Obat tidak ditemukan.')),
       );
     }
 
@@ -154,8 +149,11 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                   color: Colors.white.withValues(alpha: 0.9),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.arrow_back_ios_new,
-                    size: 16, color: AppColors.textPrimary),
+                child: const Icon(
+                  AppIcons.arrow_back_ios_new,
+                  size: 16,
+                  color: AppColors.textPrimary,
+                ),
               ),
               onPressed: () => Navigator.of(context).pop(),
             ),
@@ -171,9 +169,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
             ],
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.green,
-                ),
+                decoration: const BoxDecoration(color: AppColors.green),
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -182,13 +178,13 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                       Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: AppColors.textPrimary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           _resolveIcon(_medicine!.imageIcon),
                           size: 60,
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -216,9 +212,9 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                           AuthService().currentUser?.allergies ?? const [];
                       final matches =
                           AllergyChecker.findMatchingAllergensForMedicine(
-                        _medicine!,
-                        allergies,
-                      );
+                            _medicine!,
+                            allergies,
+                          );
                       if (matches.isEmpty) {
                         return const SizedBox.shrink();
                       }
@@ -238,7 +234,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(
-                              Icons.warning_amber_rounded,
+                              AppIcons.warning_amber_rounded,
                               color: AppColors.error,
                               size: 24,
                             ),
@@ -277,7 +273,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
 
                   // ── Deskripsi ────────────────────────────────────────────
                   _buildInfoCard(
-                    icon: Icons.info_outline_rounded,
+                    icon: AppIcons.info_outline_rounded,
                     title: 'Deskripsi',
                     content: _medicine!.description,
                     color: AppColors.cyan,
@@ -287,7 +283,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
 
                   // ── Indikasi ─────────────────────────────────────────────
                   _buildInfoCard(
-                    icon: Icons.check_circle_outline_rounded,
+                    icon: AppIcons.check_circle_outline_rounded,
                     title: 'Indikasi',
                     content: _medicine!.indication,
                     color: AppColors.green,
@@ -297,17 +293,17 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
 
                   // ── Kandungan ────────────────────────────────────────────
                   _buildInfoCard(
-                    icon: Icons.science_outlined,
+                    icon: AppIcons.science_outlined,
                     title: 'Kandungan',
                     content: _medicine!.ingredients,
-                    color: const Color(0xFF7B61FF),
+                    color: AppColors.cyan,
                   ),
 
                   const SizedBox(height: 12),
 
                   // ── Aturan Pakai ─────────────────────────────────────────
                   _buildInfoCard(
-                    icon: Icons.schedule_rounded,
+                    icon: AppIcons.schedule_rounded,
                     title: 'Aturan Penggunaan',
                     content: _medicine!.dosage,
                     color: AppColors.cyan,
@@ -317,10 +313,10 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
 
                   // ── Efek Samping ─────────────────────────────────────────
                   _buildInfoCard(
-                    icon: Icons.warning_amber_rounded,
+                    icon: AppIcons.warning_amber_rounded,
                     title: 'Efek Samping',
                     content: _medicine!.sideEffects,
-                    color: const Color(0xFFFF9800),
+                    color: AppColors.warning,
                   ),
 
                   const SizedBox(height: 12),
@@ -360,11 +356,17 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                     flex: 1,
                     child: OutlinedButton.icon(
                       onPressed: _handleAddToCart,
-                      icon: const Icon(Icons.add_shopping_cart_rounded, size: 20),
+                      icon: const Icon(
+                        AppIcons.add_shopping_cart_rounded,
+                        size: 20,
+                      ),
                       label: const Text('Keranjang'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.green,
-                        side: const BorderSide(color: AppColors.green, width: 1.5),
+                        side: const BorderSide(
+                          color: AppColors.green,
+                          width: 1.5,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -384,8 +386,8 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                     child: ElevatedButton(
                       onPressed: _handleBuyNow,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.brandGreen,
+                        foregroundColor: AppColors.textPrimary,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -411,8 +413,11 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.inventory_2_outlined,
-                        size: 20, color: AppColors.textSecondary),
+                    Icon(
+                      AppIcons.inventory_2_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Stok Obat Habis',
@@ -440,9 +445,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
           decoration: BoxDecoration(
             color: AppColors.green.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: AppColors.green.withValues(alpha: 0.3),
-            ),
+            border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
           ),
           child: Text(
             med.category,
@@ -519,7 +522,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               child: Row(
                 children: [
                   Icon(
-                    med.stock > 0 ? Icons.check_circle : Icons.cancel,
+                    med.stock > 0 ? AppIcons.check_circle : AppIcons.cancel,
                     size: 16,
                     color: med.stock > 0 ? AppColors.green : AppColors.error,
                   ),
@@ -598,17 +601,18 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
       decoration: BoxDecoration(
         color: AppColors.error.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.error.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.error_outline_rounded,
-                  color: AppColors.error, size: 18),
+              Icon(
+                AppIcons.error_outline_rounded,
+                color: AppColors.error,
+                size: 18,
+              ),
               SizedBox(width: 8),
               Text(
                 'Peringatan',
@@ -645,7 +649,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 16, color: AppColors.textHint),
+          Icon(AppIcons.info_outline, size: 16, color: AppColors.textHint),
           SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -665,17 +669,17 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   IconData _resolveIcon(String icon) {
     switch (icon) {
       case 'pill':
-        return Icons.medication_rounded;
+        return AppIcons.medication_rounded;
       case 'capsule':
-        return Icons.vaccines_rounded;
+        return AppIcons.vaccines_rounded;
       case 'syrup':
-        return Icons.liquor_rounded;
+        return AppIcons.liquor_rounded;
       case 'tablet':
-        return Icons.circle_outlined;
+        return AppIcons.circle_outlined;
       case 'cream':
-        return Icons.clean_hands_rounded;
+        return AppIcons.clean_hands_rounded;
       default:
-        return Icons.medication_liquid_rounded;
+        return AppIcons.medication_liquid_rounded;
     }
   }
 }

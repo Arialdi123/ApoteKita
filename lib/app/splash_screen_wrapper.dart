@@ -1,21 +1,12 @@
 import 'package:flutter/material.dart';
+import '../splash_screen.dart';
 
-/// Widget loading tipis yang muncul saat AuthGate menunggu stream Firebase.
-/// Ini menggantikan layar putih kosong di antara splash native dan UI utama.
+/// Splash animasi yang tampil saat AuthGate menunggu stream Firebase.
 class SplashScreenWrapper extends StatelessWidget {
   const SplashScreenWrapper({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
-          strokeWidth: 3,
-        ),
-      ),
-    );
+    return const SplashScreen(navigateWhenComplete: false);
   }
 }
-

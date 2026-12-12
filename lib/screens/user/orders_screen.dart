@@ -69,11 +69,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ? orderService.orders
             : (currentUser == null ? const <Order>[] : orderService.userOrders);
 
-        return _buildOrdersBody(
-          context,
-          orders: orders,
-          isLoading: false,
-        );
+        return _buildOrdersBody(context, orders: orders, isLoading: false);
       },
     );
 
@@ -83,10 +79,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         appBar: AppBar(
           title: const Text('Pesanan Saya'),
           automaticallyImplyLeading: false,
-          actions: const [
-            CartBadgeIcon(),
-            SizedBox(width: 8),
-          ],
+          actions: const [CartBadgeIcon(), SizedBox(width: 8)],
         ),
         body: bodyContent,
       );
@@ -96,10 +89,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Pesanan Saya'),
-        actions: const [
-          CartBadgeIcon(),
-          SizedBox(width: 8),
-        ],
+        actions: const [CartBadgeIcon(), SizedBox(width: 8)],
       ),
       body: bodyContent,
     );
@@ -128,8 +118,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 onTap: () => setState(() => _selectedFilterIndex = i),
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected ? AppColors.green : AppColors.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -142,9 +134,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       _filters[i],
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? Colors.white : AppColors.textPrimary,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -159,23 +154,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
           child: isLoading
               ? const Center(child: CircularProgressIndicator())
               : filteredOrders.isEmpty
-                  ? _buildEmptyState(context)
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: filteredOrders.length,
-                      itemBuilder: (context, index) {
-                        final order = filteredOrders[index];
-                        return OrderCard(
-                          order: order,
-                          onTap: () {
-                            Navigator.of(context).pushNamed(
-                              AppRoutes.orderDetail,
-                              arguments: order.id,
-                            );
-                          },
-                        );
+              ? _buildEmptyState(context)
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredOrders.length,
+                  itemBuilder: (context, index) {
+                    final order = filteredOrders[index];
+                    return OrderCard(
+                      order: order,
+                      onTap: () {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRoutes.orderDetail, arguments: order.id);
                       },
-                    ),
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -195,7 +189,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.receipt_long_outlined,
+                AppIcons.receipt_long_outlined,
                 size: 64,
                 color: AppColors.cyan,
               ),
@@ -213,10 +207,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const SizedBox(height: 6),
             const Text(
               'Pesanan yang kamu buat akan muncul di sini.',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -224,13 +215,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
               onPressed: () {
                 Navigator.of(context).pushNamed(AppRoutes.catalog);
               },
-              icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+              icon: const Icon(AppIcons.shopping_bag_outlined, size: 18),
               label: const Text('Mulai Belanja'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                backgroundColor: AppColors.brandGreen,
+                foregroundColor: AppColors.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

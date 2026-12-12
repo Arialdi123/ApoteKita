@@ -30,13 +30,14 @@ class NotificationBellIcon extends StatelessWidget {
             IconButton(
               tooltip: 'Notifikasi',
               icon: Icon(
-                Icons.notifications_rounded,
+                AppIcons.notifications_rounded,
                 color: iconColor,
                 size: 24,
               ),
-              onPressed: onTap ??
-                  () => Navigator.of(context)
-                      .pushNamed(AppRoutes.notifications),
+              onPressed:
+                  onTap ??
+                  () =>
+                      Navigator.of(context).pushNamed(AppRoutes.notifications),
             ),
             if (unread > 0)
               Positioned(
@@ -44,8 +45,10 @@ class NotificationBellIcon extends StatelessWidget {
                 right: 6,
                 child: IgnorePointer(
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
                     constraints: const BoxConstraints(
                       minWidth: 18,
                       minHeight: 18,

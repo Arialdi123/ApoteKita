@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/medicine_service.dart';
 import '../../utils/allergy_checker.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/swipe_to_confirm.dart';
 
 /// Halaman Checkout Pesanan
 class CheckoutScreen extends StatefulWidget {
@@ -64,7 +65,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             borderRadius: BorderRadius.circular(18),
           ),
           icon: const Icon(
-            Icons.warning_amber_rounded,
+            AppIcons.warning_amber_rounded,
             color: AppColors.error,
             size: 40,
           ),
@@ -118,8 +119,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final subtotal = cart.subtotal;
     final shipping = _selectedPickup.shippingCost;
     final total = subtotal + shipping;
-    var sheetConfirmed = false;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -159,10 +158,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 8),
               const Text(
                 'Pastikan rincian pesanan Anda sudah sesuai sebelum melanjutkan.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 20),
 
@@ -181,15 +177,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       '${cart.totalItemCount} item obat',
                     ),
                     const SizedBox(height: 10),
-                    _buildConfirmRow(
-                      'Pengambilan',
-                      _selectedPickup.label,
-                    ),
+                    _buildConfirmRow('Pengambilan', _selectedPickup.label),
                     const SizedBox(height: 10),
-                    _buildConfirmRow(
-                      'Pembayaran',
-                      _selectedPayment.label,
-                    ),
+                    _buildConfirmRow('Pembayaran', _selectedPayment.label),
                     const Divider(height: 20, color: AppColors.border),
                     _buildConfirmRow(
                       'Total Pembayaran',
@@ -202,56 +192,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
               const SizedBox(height: 24),
 
-              // Actions
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: const Text(
-                        'Kembali',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+              SwipeToConfirm(
+                label: 'Geser untuk konfirmasi pesanan',
+                onConfirmed: () {
+                  Navigator.of(sheetContext).pop();
+                  _processCheckout();
+                },
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Metode pembayaran akan dicatat pada pesanan dan statusnya mengikuti proses verifikasi.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                    ),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'Kembali',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () {
-                              if (sheetConfirmed) return;
-                              sheetConfirmed = true;
-                              Navigator.of(sheetContext).pop();
-                              _processCheckout();
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: const Text('Konfirmasi'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -292,10 +269,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       cart.clearCart();
 
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.orderSuccess,
-        arguments: order.id,
-      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.orderSuccess, arguments: order.id);
     } on InsufficientStockException catch (e) {
       // Segarkan katalog agar sisa stok terbaru tampil di UI
       MedicineService().initFirestoreSync();
@@ -305,7 +281,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         builder: (dialogCtx) => AlertDialog(
           title: const Row(
             children: [
-              Icon(Icons.inventory_2_outlined, color: AppColors.error),
+              Icon(AppIcons.inventory_2_outlined, color: AppColors.error),
               SizedBox(width: 8),
               Expanded(child: Text('Stok Obat Tidak Cukup')),
             ],
@@ -318,8 +294,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ElevatedButton(
               onPressed: () => Navigator.of(dialogCtx).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.brandGreen,
+                foregroundColor: AppColors.textPrimary,
               ),
               child: const Text('Mengerti'),
             ),
@@ -376,8 +352,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.shopping_bag_outlined,
-                  size: 64, color: AppColors.textHint),
+              const Icon(
+                AppIcons.shopping_bag_outlined,
+                size: 64,
+                color: AppColors.textHint,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'Tidak ada item untuk di-checkout.',
@@ -391,8 +370,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ElevatedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.brandGreen,
+                  foregroundColor: AppColors.textPrimary,
                 ),
                 child: const Text('Kembali ke Keranjang'),
               ),
@@ -408,9 +387,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Checkout Pesanan'),
-      ),
+      appBar: AppBar(title: const Text('Checkout Pesanan')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         child: Column(
@@ -419,60 +396,62 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ── Section 1: Ringkasan Pesanan ────────────────────────────────
             _buildSectionCard(
               title: 'Ringkasan Item (${cart.totalItemCount})',
-              icon: Icons.receipt_long_rounded,
+              icon: AppIcons.receipt_long_rounded,
               child: Column(
                 children: [
-                  ...cart.items.map((item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppColors.green.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                resolveMedicineIcon(item.imageIcon),
-                                color: AppColors.green,
-                                size: 20,
-                              ),
+                  ...cart.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppColors.green.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.medicineName,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
-                                    ),
+                            child: Icon(
+                              resolveMedicineIcon(item.imageIcon),
+                              color: AppColors.green,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.medicineName,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
                                   ),
-                                  Text(
-                                    '${item.quantity} x ${formatRupiah(item.price)}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
+                                ),
+                                Text(
+                                  '${item.quantity} x ${formatRupiah(item.price)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              formatRupiah(item.subtotal),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
+                          ),
+                          Text(
+                            formatRupiah(item.subtotal),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
-                          ],
-                        ),
-                      )),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -482,7 +461,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ── Section 2: Metode Pengambilan ──────────────────────────────
             _buildSectionCard(
               title: 'Metode Pengambilan',
-              icon: Icons.local_shipping_rounded,
+              icon: AppIcons.local_shipping_rounded,
               child: Column(
                 children: [
                   _buildPickupOption(
@@ -491,7 +470,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     price: 'Gratis (Rp0)',
                     description:
                         'Pesanan dapat diambil di apotek setelah status siap diambil.',
-                    icon: Icons.storefront_rounded,
+                    icon: AppIcons.storefront_rounded,
                   ),
                   const SizedBox(height: 10),
                   _buildPickupOption(
@@ -500,7 +479,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     price: formatRupiah(10000),
                     description:
                         'Pesanan akan dikirim langsung ke alamat tujuan oleh kurir.',
-                    icon: Icons.moped_rounded,
+                    icon: AppIcons.moped_rounded,
                   ),
                   if (_selectedPickup == PickupMethod.delivery) ...[
                     const SizedBox(height: 12),
@@ -516,8 +495,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.location_on_rounded,
-                                  size: 16, color: AppColors.green),
+                              Icon(
+                                AppIcons.location_on_rounded,
+                                size: 16,
+                                color: AppColors.green,
+                              ),
                               SizedBox(width: 6),
                               Text(
                                 'Alamat Pengiriman',
@@ -543,8 +525,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 contentPadding: const EdgeInsets.all(10),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide:
-                                      const BorderSide(color: AppColors.border),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
                                 ),
                               ),
                               validator: (value) {
@@ -569,28 +552,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ── Section 3: Metode Pembayaran ───────────────────────────────
             _buildSectionCard(
               title: 'Metode Pembayaran',
-              icon: Icons.account_balance_wallet_rounded,
+              icon: AppIcons.account_balance_wallet_rounded,
               child: Column(
                 children: [
                   _buildPaymentOption(
                     method: PaymentMethod.bankTransfer,
                     title: 'Transfer Bank',
                     subtitle: 'BCA (Virtual Account / Transfer)',
-                    icon: Icons.account_balance_rounded,
+                    icon: AppIcons.account_balance_rounded,
                   ),
                   const SizedBox(height: 10),
                   _buildPaymentOption(
                     method: PaymentMethod.eWallet,
                     title: 'E-Wallet',
                     subtitle: 'GoPay, OVO, DANA, ShopeePay (QRIS)',
-                    icon: Icons.qr_code_scanner_rounded,
+                    icon: AppIcons.qr_code_scanner_rounded,
                   ),
                   const SizedBox(height: 10),
                   _buildPaymentOption(
                     method: PaymentMethod.payAtPharmacy,
                     title: 'Bayar di Apotek',
                     subtitle: 'Bayar tunai / QRIS langsung di kasir apotek',
-                    icon: Icons.point_of_sale_rounded,
+                    icon: AppIcons.point_of_sale_rounded,
                   ),
                 ],
               ),
@@ -601,11 +584,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             // ── Section 4: Ringkasan Biaya ─────────────────────────────────
             _buildSectionCard(
               title: 'Rincian Pembayaran',
-              icon: Icons.monetization_on_rounded,
+              icon: AppIcons.monetization_on_rounded,
               child: Column(
                 children: [
-                  _buildSummaryRow(
-                      'Subtotal Produk', formatRupiah(subtotal)),
+                  _buildSummaryRow('Subtotal Produk', formatRupiah(subtotal)),
                   const SizedBox(height: 8),
                   _buildSummaryRow(
                     'Biaya Pengambilan/Kirim',
@@ -670,15 +652,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _handleCheckoutTap,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  disabledBackgroundColor:
-                      AppColors.green.withValues(alpha: 0.6),
-                  foregroundColor: Colors.white,
-                  disabledForegroundColor: Colors.white,
+                  backgroundColor: AppColors.brandGreen,
+                  disabledBackgroundColor: AppColors.brandGreen.withValues(
+                    alpha: 0.6,
+                  ),
+                  foregroundColor: AppColors.textPrimary,
+                  disabledForegroundColor: AppColors.textPrimary,
                   elevation: 0,
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 14),
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -696,8 +681,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           ),
                           SizedBox(width: 8),
@@ -709,7 +695,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           Text('Konfirmasi Pesanan'),
                           SizedBox(width: 6),
-                          Icon(Icons.check_circle_outline_rounded, size: 18),
+                          Icon(AppIcons.check_circle_outline_rounded, size: 18),
                         ],
                       ),
               ),
@@ -804,7 +790,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               child: isSelected
                   ? const Center(
-                      child: Icon(Icons.check, size: 12, color: Colors.white),
+                      child: Icon(
+                        AppIcons.check,
+                        size: 12,
+                        color: AppColors.textPrimary,
+                      ),
                     )
                   : null,
             ),
@@ -893,14 +883,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               child: isSelected
                   ? const Center(
-                      child: Icon(Icons.check, size: 12, color: Colors.white),
+                      child: Icon(
+                        AppIcons.check,
+                        size: 12,
+                        color: AppColors.textPrimary,
+                      ),
                     )
                   : null,
             ),
             const SizedBox(width: 10),
-            Icon(icon,
-                size: 22,
-                color: isSelected ? AppColors.cyan : AppColors.textSecondary),
+            Icon(
+              icon,
+              size: 22,
+              color: isSelected ? AppColors.cyan : AppColors.textSecondary,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -910,8 +906,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     title,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
                   ),

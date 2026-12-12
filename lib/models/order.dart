@@ -39,9 +39,9 @@ extension PickupMethodExtension on PickupMethod {
   IconData get icon {
     switch (this) {
       case PickupMethod.pickup:
-        return Icons.storefront_rounded;
+        return AppIcons.storefront_rounded;
       case PickupMethod.delivery:
-        return Icons.local_shipping_rounded;
+        return AppIcons.local_shipping_rounded;
     }
   }
 }
@@ -79,21 +79,17 @@ extension PaymentMethodExtension on PaymentMethod {
   IconData get icon {
     switch (this) {
       case PaymentMethod.bankTransfer:
-        return Icons.account_balance_rounded;
+        return AppIcons.account_balance_rounded;
       case PaymentMethod.eWallet:
-        return Icons.account_balance_wallet_rounded;
+        return AppIcons.account_balance_wallet_rounded;
       case PaymentMethod.payAtPharmacy:
-        return Icons.point_of_sale_rounded;
+        return AppIcons.point_of_sale_rounded;
     }
   }
 }
 
 /// Status pembayaran
-enum PaymentStatus {
-  pending,
-  paid,
-  failed,
-}
+enum PaymentStatus { pending, paid, failed }
 
 extension PaymentStatusExtension on PaymentStatus {
   String get label {
@@ -110,7 +106,7 @@ extension PaymentStatusExtension on PaymentStatus {
   Color get color {
     switch (this) {
       case PaymentStatus.pending:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case PaymentStatus.paid:
         return AppColors.green;
       case PaymentStatus.failed:
@@ -150,13 +146,13 @@ extension OrderStatusExtension on OrderStatus {
   Color get color {
     switch (this) {
       case OrderStatus.pending:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case OrderStatus.processing:
         return AppColors.cyan;
       case OrderStatus.ready:
-        return const Color(0xFF7B61FF);
+        return AppColors.green;
       case OrderStatus.shipping:
-        return const Color(0xFF2196F3);
+        return AppColors.cyan;
       case OrderStatus.completed:
         return AppColors.green;
       case OrderStatus.cancelled:
@@ -167,17 +163,17 @@ extension OrderStatusExtension on OrderStatus {
   IconData get icon {
     switch (this) {
       case OrderStatus.pending:
-        return Icons.pending_actions_rounded;
+        return AppIcons.pending_actions_rounded;
       case OrderStatus.processing:
-        return Icons.autorenew_rounded;
+        return AppIcons.autorenew_rounded;
       case OrderStatus.ready:
-        return Icons.store_mall_directory_rounded;
+        return AppIcons.store_mall_directory_rounded;
       case OrderStatus.shipping:
-        return Icons.local_shipping_rounded;
+        return AppIcons.local_shipping_rounded;
       case OrderStatus.completed:
-        return Icons.check_circle_rounded;
+        return AppIcons.check_circle_rounded;
       case OrderStatus.cancelled:
-        return Icons.cancel_rounded;
+        return AppIcons.cancel_rounded;
     }
   }
 }
@@ -274,7 +270,8 @@ class Order {
     return Order(
       id: map['id'] ?? '',
       userId: map['userId'] ?? '',
-      items: (map['items'] as List<dynamic>?)
+      items:
+          (map['items'] as List<dynamic>?)
               ?.map((item) => CartItem.fromMap(Map<String, dynamic>.from(item)))
               .toList() ??
           [],
@@ -303,7 +300,8 @@ class Order {
           : DateTime.now(),
       problemReport: map['problemReport'] != null
           ? OrderProblemReport.fromMap(
-              Map<String, dynamic>.from(map['problemReport']))
+              Map<String, dynamic>.from(map['problemReport']),
+            )
           : null,
     );
   }

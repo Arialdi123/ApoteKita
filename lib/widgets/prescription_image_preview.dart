@@ -61,11 +61,14 @@ class PrescriptionImagePreview extends StatelessWidget {
                     top: 12,
                     right: 12,
                     child: IconButton.filled(
-                      style:
-                          IconButton.styleFrom(backgroundColor: Colors.black54),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                      ),
                       onPressed: () => Navigator.of(ctx).pop(),
-                      icon:
-                          const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: const Icon(
+                        AppIcons.close_rounded,
+                        color: Colors.white,
+                      ),
                       tooltip: 'Tutup',
                     ),
                   ),
@@ -76,7 +79,9 @@ class PrescriptionImagePreview extends StatelessWidget {
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black54,
                           borderRadius: BorderRadius.circular(20),
@@ -86,7 +91,9 @@ class PrescriptionImagePreview extends StatelessWidget {
                               ? '$title • Cubit / scroll untuk memperbesar'
                               : 'Cubit / scroll untuk memperbesar',
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 11),
+                            color: Colors.white,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
@@ -136,7 +143,7 @@ class PrescriptionImagePreview extends StatelessWidget {
                 },
                 errorBuilder: (_, _, _) => const Center(
                   child: Icon(
-                    Icons.broken_image_outlined,
+                    AppIcons.broken_image_outlined,
                     color: AppColors.textHint,
                     size: 32,
                   ),
@@ -146,8 +153,10 @@ class PrescriptionImagePreview extends StatelessWidget {
               right: 8,
               bottom: 8,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(20),
@@ -155,7 +164,11 @@ class PrescriptionImagePreview extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.zoom_in_rounded, color: Colors.white, size: 15),
+                    Icon(
+                      AppIcons.zoom_in_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'Perbesar Foto',

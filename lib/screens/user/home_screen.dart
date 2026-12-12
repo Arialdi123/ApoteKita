@@ -37,10 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -48,28 +45,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBottomNav() {
     const items = [
       CurvedFooterItem(
-        icon: Icons.home_rounded,
-        activeIcon: Icons.home_rounded,
+        icon: AppIcons.home_rounded,
+        activeIcon: AppIcons.home_rounded,
         label: 'Beranda',
       ),
       CurvedFooterItem(
-        icon: Icons.medical_services_rounded,
-        activeIcon: Icons.medical_services_rounded,
+        icon: AppIcons.medical_services_rounded,
+        activeIcon: AppIcons.medical_services_rounded,
         label: 'Katalog',
       ),
       CurvedFooterItem(
-        icon: Icons.receipt_long_rounded,
-        activeIcon: Icons.receipt_long_rounded,
+        icon: AppIcons.receipt_long_rounded,
+        activeIcon: AppIcons.receipt_long_rounded,
         label: 'Pesanan',
       ),
       CurvedFooterItem(
-        icon: Icons.support_agent_rounded,
-        activeIcon: Icons.support_agent_rounded,
+        icon: AppIcons.support_agent_rounded,
+        activeIcon: AppIcons.support_agent_rounded,
         label: 'Konsultasi',
       ),
       CurvedFooterItem(
-        icon: Icons.person_rounded,
-        activeIcon: Icons.person_rounded,
+        icon: AppIcons.person_rounded,
+        activeIcon: AppIcons.person_rounded,
         label: 'Profil',
       ),
     ];
@@ -94,14 +91,44 @@ class _BerandaTabState extends State<_BerandaTab> {
   List<Medicine> _popularMeds = [];
   bool _loadingMeds = true;
 
-  // Kategori shortcut di home — menggunakan palet warna ApoteKita (#10B981, #0284C7, #F59E0B)
+  // Kategori shortcut di home menggunakan token warna brand.
   static const _quickCategories = [
-    {'label': 'Vitamin', 'icon': Icons.health_and_safety_rounded, 'color': 0xFF10B981, 'cat': 'Vitamin'},
-    {'label': 'Obat Flu', 'icon': Icons.medical_services_rounded, 'color': 0xFF0284C7, 'cat': 'Obat Flu'},
-    {'label': 'Obat Demam', 'icon': Icons.thermostat_rounded, 'color': 0xFFF59E0B, 'cat': 'Obat Demam'},
-    {'label': 'Suplemen', 'icon': Icons.spa_rounded, 'color': 0xFF10B981, 'cat': 'Suplemen'},
-    {'label': 'Obat Batuk', 'icon': Icons.local_pharmacy_rounded, 'color': 0xFF0284C7, 'cat': 'Obat Batuk'},
-    {'label': 'Pencernaan', 'icon': Icons.medication_rounded, 'color': 0xFFF59E0B, 'cat': 'Obat Pencernaan'},
+    {
+      'label': 'Vitamin',
+      'icon': AppIcons.health_and_safety_rounded,
+      'color': AppColors.green,
+      'cat': 'Vitamin',
+    },
+    {
+      'label': 'Obat Flu',
+      'icon': AppIcons.medical_services_rounded,
+      'color': AppColors.cyan,
+      'cat': 'Obat Flu',
+    },
+    {
+      'label': 'Obat Demam',
+      'icon': AppIcons.thermostat_rounded,
+      'color': AppColors.cyan,
+      'cat': 'Obat Demam',
+    },
+    {
+      'label': 'Suplemen',
+      'icon': AppIcons.spa_rounded,
+      'color': AppColors.green,
+      'cat': 'Suplemen',
+    },
+    {
+      'label': 'Obat Batuk',
+      'icon': AppIcons.local_pharmacy_rounded,
+      'color': AppColors.cyan,
+      'cat': 'Obat Batuk',
+    },
+    {
+      'label': 'Pencernaan',
+      'icon': AppIcons.medication_rounded,
+      'color': AppColors.green,
+      'cat': 'Obat Pencernaan',
+    },
   ];
 
   @override
@@ -127,10 +154,7 @@ class _BerandaTabState extends State<_BerandaTab> {
   }
 
   void _goToCatalogWithFilter(String category) {
-    Navigator.of(context).pushNamed(
-      AppRoutes.catalog,
-      arguments: category,
-    );
+    Navigator.of(context).pushNamed(AppRoutes.catalog, arguments: category);
   }
 
   @override
@@ -157,7 +181,7 @@ class _BerandaTabState extends State<_BerandaTab> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.green,
+                      color: AppColors.brandGreen,
                     ),
                   ),
                   TextSpan(
@@ -165,7 +189,7 @@ class _BerandaTabState extends State<_BerandaTab> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: Color.fromARGB(255, 10, 171, 251),
+                      color: AppColors.cyan,
                     ),
                   ),
                 ],
@@ -208,10 +232,13 @@ class _BerandaTabState extends State<_BerandaTab> {
 
                   // ── Search Bar (tap → Katalog) ─────────────────────────────
                   GestureDetector(
-                    onTap: () => Navigator.of(context).pushNamed(AppRoutes.catalog),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.catalog),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(14),
@@ -226,7 +253,11 @@ class _BerandaTabState extends State<_BerandaTab> {
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.search_rounded, color: AppColors.cyan, size: 20),
+                          Icon(
+                            AppIcons.search_rounded,
+                            color: AppColors.cyan,
+                            size: 20,
+                          ),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -318,17 +349,17 @@ class _BerandaTabState extends State<_BerandaTab> {
                   const Text(
                     'Solusi Kesehatan\nAnda di Sini',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       height: 1.3,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Temukan obat yang Anda butuhkan dengan mudah.',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: AppColors.textPrimary.withValues(alpha: 0.78),
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -336,15 +367,17 @@ class _BerandaTabState extends State<_BerandaTab> {
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
+                      color: AppColors.textPrimary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
                       'Jelajahi Katalog →',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -357,12 +390,12 @@ class _BerandaTabState extends State<_BerandaTab> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: AppColors.textPrimary.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.local_pharmacy_rounded,
-                color: Colors.white,
+                AppIcons.local_pharmacy_rounded,
+                color: AppColors.textPrimary,
                 size: 40,
               ),
             ),
@@ -413,7 +446,7 @@ class _BerandaTabState extends State<_BerandaTab> {
       itemCount: _quickCategories.length,
       itemBuilder: (context, i) {
         final cat = _quickCategories[i];
-        final color = Color(cat['color'] as int);
+        final color = cat['color'] as Color;
         return GestureDetector(
           onTap: () => _goToCatalogWithFilter(cat['cat'] as String),
           child: Container(
@@ -437,8 +470,7 @@ class _BerandaTabState extends State<_BerandaTab> {
                     color: color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(cat['icon'] as IconData,
-                      color: color, size: 26),
+                  child: Icon(cat['icon'] as IconData, color: color, size: 26),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -484,10 +516,9 @@ class _BerandaTabState extends State<_BerandaTab> {
           return MedicineCard(
             medicine: med,
             compact: true,
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRoutes.medicineDetail,
-              arguments: med.id,
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).pushNamed(AppRoutes.medicineDetail, arguments: med.id),
           );
         },
       ),
@@ -520,10 +551,9 @@ class _BerandaTabState extends State<_BerandaTab> {
                     datePublished: art.datePublished,
                     iconName: art.iconName,
                     compact: true,
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.articleDetail,
-                      arguments: art.id,
-                    ),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.articleDetail, arguments: art.id),
                   );
                 },
               ),
@@ -570,7 +600,7 @@ class _ProfilTab extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.person_rounded,
+                  AppIcons.person_rounded,
                   size: 52,
                   color: AppColors.green,
                 ),
@@ -624,26 +654,26 @@ class _ProfilTab extends StatelessWidget {
       child: Column(
         children: [
           _buildMenuItem(
-            icon: Icons.warning_amber_rounded,
+            icon: AppIcons.warning_amber_rounded,
             label: 'Riwayat Alergi Obat',
             onTap: () => _showAllergiesDialog(context),
           ),
           const Divider(height: 1, color: AppColors.border, indent: 56),
           _buildMenuItem(
-            icon: Icons.help_outline_rounded,
+            icon: AppIcons.help_outline_rounded,
             label: 'Pusat Bantuan (FAQ)',
             onTap: () => _showFaqSheet(context),
           ),
           const Divider(height: 1, color: AppColors.border, indent: 56),
           _buildMenuItem(
-            icon: Icons.lock_outline,
+            icon: AppIcons.lock_outline,
             label: 'Ubah Password',
             onTap: () =>
                 Navigator.of(context).pushNamed(AppRoutes.changePassword),
           ),
           const Divider(height: 1, color: AppColors.border, indent: 56),
           _buildMenuItem(
-            icon: Icons.logout_rounded,
+            icon: AppIcons.logout_rounded,
             label: 'Keluar',
             color: AppColors.error,
             onTap: () => _showLogoutDialog(context),
@@ -696,15 +726,15 @@ class _ProfilTab extends StatelessWidget {
     const faqs = [
       (
         'Bagaimana cara menebus obat dengan resep dokter?',
-        'Buka tab Konsultasi → pilih Validasi Resep → Unggah Resep. Setelah disetujui Apoteker, klik "Pesan Obat Resep Sekarang".'
+        'Buka tab Konsultasi → pilih Validasi Resep → Unggah Resep. Setelah disetujui Apoteker, klik "Pesan Obat Resep Sekarang".',
       ),
       (
         'Bagaimana cara melacak status pesanan saya?',
-        'Buka tab Pesanan. Setiap perubahan dari Pegawai/Apoteker (Diproses, Siap Diambil, Dikirim, Selesai) akan diperbarui secara langsung.'
+        'Buka tab Pesanan. Setiap perubahan dari Pegawai/Apoteker (Diproses, Siap Diambil, Dikirim, Selesai) akan diperbarui secara langsung.',
       ),
       (
         'Apakah saya bisa berkonsultasi gratis dengan Apoteker?',
-        'Ya! Buka tab Konsultasi → Tanya Apoteker untuk memulai chat langsung dengan tenaga kefarmasian ApoteKita.'
+        'Ya! Buka tab Konsultasi → Tanya Apoteker untuk memulai chat langsung dengan tenaga kefarmasian ApoteKita.',
       ),
     ];
 
@@ -779,7 +809,7 @@ class _ProfilTab extends StatelessWidget {
         ),
       ),
       trailing: Icon(
-        Icons.arrow_forward_ios,
+        AppIcons.arrow_forward_ios,
         size: 14,
         color: color != null ? itemColor : AppColors.textSecondary,
       ),
@@ -817,8 +847,9 @@ class _ProfilTab extends StatelessWidget {
               await AuthService().logout();
               if (!ctx.mounted) return;
               Navigator.of(ctx).pop();
-              Navigator.of(context)
-                  .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
             },
             child: const Text('Ya, Keluar'),
           ),

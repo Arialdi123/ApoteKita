@@ -62,12 +62,14 @@ class CartScreen extends StatelessWidget {
             allergies,
             medicineLookup: medicineService.getMedicineByIdSync,
           );
-          final matchedAllergens =
-              AllergyChecker.uniqueMatchedAllergens(allergyMatches);
-          final interactionWarnings = InteractionService().checkCartInteractions(
-            cartService.items,
-            medicineLookup: medicineService.getMedicineByIdSync,
+          final matchedAllergens = AllergyChecker.uniqueMatchedAllergens(
+            allergyMatches,
           );
+          final interactionWarnings = InteractionService()
+              .checkCartInteractions(
+                cartService.items,
+                medicineLookup: medicineService.getMedicineByIdSync,
+              );
 
           return Column(
             children: [
@@ -91,7 +93,7 @@ class CartScreen extends StatelessWidget {
                         child: Row(
                           children: [
                             const Icon(
-                              Icons.warning_amber_rounded,
+                              AppIcons.warning_amber_rounded,
                               color: AppColors.error,
                               size: 20,
                             ),
@@ -114,17 +116,20 @@ class CartScreen extends StatelessWidget {
                     ...cartService.items.map((item) {
                       final itemMatches =
                           AllergyChecker.findMatchingAllergensForCartItem(
-                        item,
-                        allergies,
-                        medicine:
-                            medicineService.getMedicineByIdSync(item.medicineId),
-                      );
+                            item,
+                            allergies,
+                            medicine: medicineService.getMedicineByIdSync(
+                              item.medicineId,
+                            ),
+                          );
                       return CartItemCard(
                         item: item,
                         matchedAllergens: itemMatches,
                         onQuantityChanged: (newQty) {
-                          final res =
-                              cartService.updateQuantity(item.medicineId, newQty);
+                          final res = cartService.updateQuantity(
+                            item.medicineId,
+                            newQty,
+                          );
                           if (!res.success) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -132,7 +137,8 @@ class CartScreen extends StatelessWidget {
                                 backgroundColor: AppColors.error,
                                 behavior: SnackBarBehavior.floating,
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -143,11 +149,13 @@ class CartScreen extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                  '${item.medicineName} dihapus dari keranjang.'),
+                                '${item.medicineName} dihapus dari keranjang.',
+                              ),
                               backgroundColor: AppColors.textPrimary,
                               behavior: SnackBarBehavior.floating,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               duration: const Duration(seconds: 2),
                             ),
                           );
@@ -174,14 +182,15 @@ class CartScreen extends StatelessWidget {
       case InteractionLevel.caution:
         return AppColors.amber;
       case InteractionLevel.moderate:
-        return const Color(0xFFEA580C);
+        return AppColors.orange;
       case InteractionLevel.severe:
         return AppColors.error;
     }
   }
 
   Widget _buildInteractionWarningsBanner(
-      List<CartInteractionWarning> warnings) {
+    List<CartInteractionWarning> warnings,
+  ) {
     final highestLevel = warnings.first.level;
     final headerColor = _interactionLevelColor(highestLevel);
 
@@ -204,8 +213,8 @@ class CartScreen extends StatelessWidget {
             children: [
               Icon(
                 highestLevel == InteractionLevel.severe
-                    ? Icons.dangerous_rounded
-                    : Icons.compare_arrows_rounded,
+                    ? AppIcons.dangerous_rounded
+                    : AppIcons.compare_arrows_rounded,
                 color: headerColor,
                 size: 20,
               ),
@@ -314,7 +323,7 @@ class CartScreen extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.shopping_bag_outlined,
+                AppIcons.shopping_bag_outlined,
                 size: 72,
                 color: AppColors.green,
               ),
@@ -332,27 +341,26 @@ class CartScreen extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'Yuk cari obat yang kamu butuhkan.',
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
                 // Navigate back or to catalog
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.home,
-                  (route) => false,
-                );
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
               },
-              icon: const Icon(Icons.search_rounded),
+              icon: const Icon(AppIcons.search_rounded),
               label: const Text('Lihat Katalog'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                backgroundColor: AppColors.brandGreen,
+                foregroundColor: AppColors.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -419,8 +427,8 @@ class CartScreen extends StatelessWidget {
                   Navigator.of(context).pushNamed(AppRoutes.checkout);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.green,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.brandGreen,
+                  foregroundColor: AppColors.textPrimary,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -435,7 +443,7 @@ class CartScreen extends StatelessWidget {
                   children: [
                     Text('Lanjut Checkout'),
                     SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_rounded, size: 18),
+                    Icon(AppIcons.arrow_forward_rounded, size: 18),
                   ],
                 ),
               ),
@@ -451,15 +459,15 @@ class CartScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Kosongkan Keranjang?'),
-        content: const Text(
-          'Semua item di keranjang belanja akan dihapus.',
-        ),
+        content: const Text('Semua item di keranjang belanja akan dihapus.'),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () {

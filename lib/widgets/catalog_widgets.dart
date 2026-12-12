@@ -19,16 +19,16 @@ class MedicineCard extends StatelessWidget {
   // Mapping icon name ke IconData
   static IconData _resolveIcon(String name) {
     const map = {
-      'medication': Icons.medication_rounded,
-      'medication_liquid': Icons.medication_liquid_rounded,
-      'local_pharmacy': Icons.local_pharmacy_rounded,
-      'medical_services': Icons.medical_services_rounded,
-      'health_and_safety': Icons.health_and_safety_rounded,
-      'spa': Icons.spa_rounded,
-      'child_care': Icons.child_care_rounded,
-      'biotech': Icons.biotech_rounded,
+      'medication': AppIcons.medication_rounded,
+      'medication_liquid': AppIcons.medication_liquid_rounded,
+      'local_pharmacy': AppIcons.local_pharmacy_rounded,
+      'medical_services': AppIcons.medical_services_rounded,
+      'health_and_safety': AppIcons.health_and_safety_rounded,
+      'spa': AppIcons.spa_rounded,
+      'child_care': AppIcons.child_care_rounded,
+      'biotech': AppIcons.biotech_rounded,
     };
-    return map[name] ?? Icons.medication_rounded;
+    return map[name] ?? AppIcons.medication_rounded;
   }
 
   @override
@@ -81,7 +81,9 @@ class MedicineCard extends StatelessWidget {
                   // Kategori badge
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.cyan.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
@@ -298,16 +300,16 @@ class EducationCard extends StatelessWidget {
 
   static IconData _resolveIcon(String name) {
     const map = {
-      'medication': Icons.medication_rounded,
-      'local_pharmacy': Icons.local_pharmacy_rounded,
-      'home': Icons.home_rounded,
-      'health_and_safety': Icons.health_and_safety_rounded,
-      'warning': Icons.warning_rounded,
-      'biotech': Icons.biotech_rounded,
-      'compare_arrows': Icons.compare_arrows_rounded,
-      'support_agent': Icons.support_agent_rounded,
+      'medication': AppIcons.medication_rounded,
+      'local_pharmacy': AppIcons.local_pharmacy_rounded,
+      'home': AppIcons.home_rounded,
+      'health_and_safety': AppIcons.health_and_safety_rounded,
+      'warning': AppIcons.warning_rounded,
+      'biotech': AppIcons.biotech_rounded,
+      'compare_arrows': AppIcons.compare_arrows_rounded,
+      'support_agent': AppIcons.support_agent_rounded,
     };
-    return map[name] ?? Icons.article_rounded;
+    return map[name] ?? AppIcons.article_rounded;
   }
 
   @override
@@ -363,7 +365,9 @@ class EducationCard extends StatelessWidget {
                     // Kategori badge
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.green.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
@@ -409,7 +413,7 @@ class EducationCard extends StatelessWidget {
                     Row(
                       children: [
                         const Icon(
-                          Icons.calendar_today_outlined,
+                          AppIcons.calendar_today_outlined,
                           size: 10,
                           color: AppColors.textHint,
                         ),
@@ -431,7 +435,7 @@ class EducationCard extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(right: 12, top: 12),
               child: Icon(
-                Icons.arrow_forward_ios,
+                AppIcons.arrow_forward_ios,
                 size: 12,
                 color: AppColors.textHint,
               ),

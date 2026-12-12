@@ -44,37 +44,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: CurvedFooterBar(
         selectedIndex: _selectedIndex,
         onTap: (i) => setState(() => _selectedIndex = i),
         items: const [
           CurvedFooterItem(
-            icon: Icons.analytics_rounded,
-            activeIcon: Icons.analytics_rounded,
+            icon: AppIcons.analytics_rounded,
+            activeIcon: AppIcons.analytics_rounded,
             label: 'Laporan',
           ),
           CurvedFooterItem(
-            icon: Icons.medication_rounded,
-            activeIcon: Icons.medication_rounded,
+            icon: AppIcons.medication_rounded,
+            activeIcon: AppIcons.medication_rounded,
             label: 'Data Obat',
           ),
           CurvedFooterItem(
-            icon: Icons.receipt_long_rounded,
-            activeIcon: Icons.receipt_long_rounded,
+            icon: AppIcons.receipt_long_rounded,
+            activeIcon: AppIcons.receipt_long_rounded,
             label: 'Transaksi',
           ),
           CurvedFooterItem(
-            icon: Icons.manage_accounts_rounded,
-            activeIcon: Icons.manage_accounts_rounded,
+            icon: AppIcons.manage_accounts_rounded,
+            activeIcon: AppIcons.manage_accounts_rounded,
             label: 'Pengguna',
           ),
           CurvedFooterItem(
-            icon: Icons.library_books_rounded,
-            activeIcon: Icons.library_books_rounded,
+            icon: AppIcons.library_books_rounded,
+            activeIcon: AppIcons.library_books_rounded,
             label: 'Konten',
           ),
         ],
@@ -92,8 +89,9 @@ class _AdminReportTab extends StatelessWidget {
   void _logout(BuildContext context) async {
     await AuthService().logout();
     if (!context.mounted) return;
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
 
   @override
@@ -118,14 +116,16 @@ class _AdminReportTab extends StatelessWidget {
         final unpaidRevenue = validOrders
             .where((o) => o.paymentStatus == PaymentStatus.pending)
             .fold<int>(0, (s, o) => s + o.total);
-        final completedCount =
-            orders.where((o) => o.orderStatus == OrderStatus.completed).length;
+        final completedCount = orders
+            .where((o) => o.orderStatus == OrderStatus.completed)
+            .length;
 
         final transferCount = orders
             .where((o) => o.paymentMethod == PaymentMethod.bankTransfer)
             .length;
-        final ewalletCount =
-            orders.where((o) => o.paymentMethod == PaymentMethod.eWallet).length;
+        final ewalletCount = orders
+            .where((o) => o.paymentMethod == PaymentMethod.eWallet)
+            .length;
         final cashCount = orders
             .where((o) => o.paymentMethod == PaymentMethod.payAtPharmacy)
             .length;
@@ -145,14 +145,20 @@ class _AdminReportTab extends StatelessWidget {
                   orderService.initFirestoreSync();
                   ArticleService().initFirestoreSync();
                   InteractionService().initFirestoreSync();
-                  AppFeedback.showInfo(context, 'Seluruh data sistem disinkronkan.');
+                  AppFeedback.showInfo(
+                    context,
+                    'Seluruh data sistem disinkronkan.',
+                  );
                 },
-                icon: const Icon(Icons.sync_rounded),
+                icon: const Icon(AppIcons.sync_rounded),
               ),
               IconButton(
                 tooltip: 'Keluar Admin',
                 onPressed: () => _logout(context),
-                icon: const Icon(Icons.logout_rounded, color: AppColors.error),
+                icon: const Icon(
+                  AppIcons.logout_rounded,
+                  color: AppColors.error,
+                ),
               ),
             ],
           ),
@@ -166,16 +172,16 @@ class _AdminReportTab extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
+                    color: AppColors.green,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'TOTAL PENDAPATAN LUNAS APOTEK',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: AppColors.textPrimary.withValues(alpha: 0.78),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
@@ -185,7 +191,7 @@ class _AdminReportTab extends StatelessWidget {
                       Text(
                         formatRupiah(paidRevenue),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                         ),
@@ -197,7 +203,7 @@ class _AdminReportTab extends StatelessWidget {
                             child: Text(
                               'Piutang / Menunggu Bayar: ${formatRupiah(unpaidRevenue)}',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.textPrimary,
                                 fontSize: 12,
                               ),
                             ),
@@ -205,7 +211,7 @@ class _AdminReportTab extends StatelessWidget {
                           Text(
                             '$completedCount Selesai',
                             style: const TextStyle(
-                              color: AppColors.greenLight,
+                              color: AppColors.textPrimary,
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -230,28 +236,28 @@ class _AdminReportTab extends StatelessWidget {
                     _AdminMetricCard(
                       label: 'Produk Obat',
                       value: '${meds.length} Item',
-                      icon: Icons.medication_rounded,
+                      icon: AppIcons.medication_rounded,
                       color: AppColors.green,
                       onTap: () => onSwitchTab(1),
                     ),
                     _AdminMetricCard(
                       label: 'Total Transaksi',
                       value: '${orders.length} Order',
-                      icon: Icons.receipt_long_rounded,
+                      icon: AppIcons.receipt_long_rounded,
                       color: AppColors.cyan,
                       onTap: () => onSwitchTab(2),
                     ),
                     _AdminMetricCard(
                       label: 'Total Akun & Staf',
                       value: '${users.length} Akun',
-                      icon: Icons.people_alt_rounded,
-                      color: const Color(0xFF7B61FF),
+                      icon: AppIcons.people_alt_rounded,
+                      color: AppColors.cyan,
                       onTap: () => onSwitchTab(3),
                     ),
                     _AdminMetricCard(
                       label: 'Stok Menipis',
                       value: '${medService.lowStockMedicines.length} Obat',
-                      icon: Icons.warning_amber_rounded,
+                      icon: AppIcons.warning_amber_rounded,
                       color: AppColors.error,
                       onTap: () => onSwitchTab(1),
                     ),
@@ -311,10 +317,7 @@ class _AdminReportTab extends StatelessWidget {
                 // Peringatan Stok Kritis
                 const Text(
                   'Pemantauan Stok Obat Terendah',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 ...(List<Medicine>.from(meds)
@@ -334,10 +337,13 @@ class _AdminReportTab extends StatelessWidget {
                             dense: true,
                             title: Text(
                               m.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                            subtitle: Text('${m.category} • ${m.formattedPrice}'),
+                            subtitle: Text(
+                              '${m.category} • ${m.formattedPrice}',
+                            ),
                             trailing: Text(
                               'Stok: ${m.stock}',
                               style: TextStyle(
@@ -380,15 +386,17 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
           ? existing!.genericName
           : (existing?.ingredients ?? ''),
     );
-    final priceCtrl =
-        TextEditingController(text: existing != null ? '${existing.price}' : '');
-    final stockCtrl =
-        TextEditingController(text: existing != null ? '${existing.stock}' : '50');
-    final unitCtrl =
-        TextEditingController(text: existing?.unit ?? 'Strip @10 Tablet');
+    final priceCtrl = TextEditingController(
+      text: existing != null ? '${existing.price}' : '',
+    );
+    final stockCtrl = TextEditingController(
+      text: existing != null ? '${existing.stock}' : '50',
+    );
+    final unitCtrl = TextEditingController(
+      text: existing?.unit ?? 'Strip @10 Tablet',
+    );
     final descCtrl = TextEditingController(
-      text: existing?.description ??
-          'Obat berkualitas terjamin di ApoteKita.',
+      text: existing?.description ?? 'Obat berkualitas terjamin di ApoteKita.',
     );
     final indicationCtrl = TextEditingController(
       text: existing?.indication ?? 'Sesuai indikasi medis.',
@@ -408,8 +416,8 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
         .toList();
     String selectedCategory =
         (existing != null && categories.contains(existing.category))
-            ? existing.category
-            : categories.first;
+        ? existing.category
+        : categories.first;
 
     final formKey = GlobalKey<FormState>();
 
@@ -455,13 +463,13 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: selectedCategory,
-                      decoration:
-                          const InputDecoration(labelText: 'Kategori Obat'),
+                      decoration: const InputDecoration(
+                        labelText: 'Kategori Obat',
+                      ),
                       items: categories
-                          .map((c) => DropdownMenuItem(
-                                value: c,
-                                child: Text(c),
-                              ))
+                          .map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          )
                           .toList(),
                       onChanged: (v) {
                         if (v != null) {
@@ -479,10 +487,9 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                             decoration: const InputDecoration(
                               labelText: 'Harga (Rp)',
                             ),
-                            validator: (v) =>
-                                (int.tryParse(v ?? '') ?? 0) <= 0
-                                    ? 'Harga tidak valid'
-                                    : null,
+                            validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                                ? 'Harga tidak valid'
+                                : null,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -530,8 +537,9 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: dosageCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Dosis & Aturan Pakai'),
+                      decoration: const InputDecoration(
+                        labelText: 'Dosis & Aturan Pakai',
+                      ),
                     ),
                     const SizedBox(height: 18),
                     SizedBox(
@@ -555,10 +563,9 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                             warning: warningCtrl.text.trim(),
                             genericName: genericCtrl.text.trim(),
                             unit: unitCtrl.text.trim(),
-                            keywords: nameCtrl.text
-                                .trim()
-                                .toLowerCase()
-                                .split(' '),
+                            keywords: nameCtrl.text.trim().toLowerCase().split(
+                              ' ',
+                            ),
                           );
 
                           if (existing == null) {
@@ -597,9 +604,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Obat?'),
-        content: Text(
-          'Hapus "${m.name}" dari katalog ApoteKita?',
-        ),
+        content: Text('Hapus "${m.name}" dari katalog ApoteKita?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -645,10 +650,10 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
           ),
           floatingActionButton: FloatingActionButton.extended(
             heroTag: 'fab_admin_add_med',
-            backgroundColor: AppColors.green,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.brandGreen,
+            foregroundColor: AppColors.textPrimary,
             onPressed: () => _openMedicineForm(context),
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(AppIcons.add_rounded),
             label: const Text(
               'Tambah Obat',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -662,7 +667,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                   onChanged: (v) => setState(() => _query = v),
                   decoration: const InputDecoration(
                     hintText: 'Cari nama atau kategori obat...',
-                    prefixIcon: Icon(Icons.search_rounded),
+                    prefixIcon: Icon(AppIcons.search_rounded),
                   ),
                 ),
               ),
@@ -745,7 +750,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                             onPressed: () =>
                                 _openMedicineForm(context, existing: m),
                             icon: const Icon(
-                              Icons.edit_outlined,
+                              AppIcons.edit_outlined,
                               color: AppColors.cyan,
                             ),
                           ),
@@ -753,7 +758,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                             tooltip: 'Hapus',
                             onPressed: () => _confirmDelete(context, m),
                             icon: const Icon(
-                              Icons.delete_outline_rounded,
+                              AppIcons.delete_outline_rounded,
                               color: AppColors.error,
                             ),
                           ),
@@ -842,8 +847,9 @@ class _AdminTransactionsTab extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: o.orderStatus.color
-                                        .withValues(alpha: 0.12),
+                                    color: o.orderStatus.color.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Row(
@@ -859,7 +865,7 @@ class _AdminTransactionsTab extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 4),
                                       Icon(
-                                        Icons.arrow_drop_down,
+                                        AppIcons.arrow_drop_down,
                                         size: 16,
                                         color: o.orderStatus.color,
                                       ),
@@ -895,11 +901,15 @@ class _AdminTransactionsTab extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
-                                onPressed: () => Navigator.of(context).pushNamed(
-                                  AppRoutes.orderDetail,
-                                  arguments: o.id,
+                                onPressed: () =>
+                                    Navigator.of(context).pushNamed(
+                                      AppRoutes.orderDetail,
+                                      arguments: o.id,
+                                    ),
+                                icon: const Icon(
+                                  AppIcons.visibility_outlined,
+                                  size: 16,
                                 ),
-                                icon: const Icon(Icons.visibility_outlined, size: 16),
                                 label: const Text('Detail'),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 38),
@@ -927,10 +937,12 @@ class _AdminTransactionsTab extends StatelessWidget {
                                   );
                                 },
                                 icon: const Icon(
-                                  Icons.check_circle_outline_rounded,
+                                  AppIcons.check_circle_outline_rounded,
                                   size: 16,
                                 ),
-                                label: const Text('Konfirmasi Pembayaran Lunas'),
+                                label: const Text(
+                                  'Konfirmasi Pembayaran Lunas',
+                                ),
                               ),
                             ),
                           ],
@@ -960,11 +972,11 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
   Color _roleColor(UserRole role) {
     switch (role) {
       case UserRole.admin:
-        return const Color(0xFF1A1A2E);
+        return AppColors.textPrimary;
       case UserRole.apoteker:
         return AppColors.cyan;
       case UserRole.pegawai:
-        return const Color(0xFF7B61FF);
+        return AppColors.cyan;
       case UserRole.user:
         return AppColors.green;
     }
@@ -1010,8 +1022,9 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: nameCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Nama Lengkap'),
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Lengkap',
+                      ),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Nama wajib diisi'
                           : null,
@@ -1020,7 +1033,9 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     TextFormField(
                       controller: emailCtrl,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email Login'),
+                      decoration: const InputDecoration(
+                        labelText: 'Email Login',
+                      ),
                       validator: (v) => (v == null || !v.contains('@'))
                           ? 'Email tidak valid'
                           : null,
@@ -1029,14 +1044,16 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     TextFormField(
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
-                      decoration:
-                          const InputDecoration(labelText: 'Nomor Telepon'),
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor Telepon',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: passCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Password Awal'),
+                      decoration: const InputDecoration(
+                        labelText: 'Password Awal',
+                      ),
                       validator: (v) => (v == null || v.length < 6)
                           ? 'Minimal 6 karakter'
                           : null,
@@ -1046,10 +1063,12 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                       initialValue: selectedRole,
                       decoration: const InputDecoration(labelText: 'Role Akun'),
                       items: UserRole.values
-                          .map((r) => DropdownMenuItem(
-                                value: r,
-                                child: Text('${r.label} — ${r.subtitle}'),
-                              ))
+                          .map(
+                            (r) => DropdownMenuItem(
+                              value: r,
+                              child: Text('${r.label} — ${r.subtitle}'),
+                            ),
+                          )
                           .toList(),
                       onChanged: (r) {
                         if (r != null) setModalState(() => selectedRole = r);
@@ -1121,16 +1140,16 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                 tooltip: 'Ubah Password Admin',
                 onPressed: () =>
                     Navigator.of(context).pushNamed(AppRoutes.changePassword),
-                icon: const Icon(Icons.lock_outline),
+                icon: const Icon(AppIcons.lock_outline),
               ),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
             heroTag: 'fab_admin_add_user',
-            backgroundColor: const Color(0xFF1A1A2E),
+            backgroundColor: AppColors.textPrimary,
             foregroundColor: Colors.white,
             onPressed: () => _showAddUserSheet(context),
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(AppIcons.person_add_alt_1_rounded),
             label: const Text(
               'Tambah Akun',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -1261,7 +1280,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                                   ),
                                   const SizedBox(width: 2),
                                   Icon(
-                                    Icons.arrow_drop_down,
+                                    AppIcons.arrow_drop_down,
                                     size: 16,
                                     color: color,
                                   ),
@@ -1281,7 +1300,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                                 );
                               },
                               icon: const Icon(
-                                Icons.delete_outline_rounded,
+                                AppIcons.delete_outline_rounded,
                                 size: 20,
                                 color: AppColors.error,
                               ),
@@ -1384,7 +1403,9 @@ class _ReportRow extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 13,
-              color: highlight ? AppColors.textPrimary : AppColors.textSecondary,
+              color: highlight
+                  ? AppColors.textPrimary
+                  : AppColors.textSecondary,
               fontWeight: highlight ? FontWeight.w700 : FontWeight.normal,
             ),
           ),

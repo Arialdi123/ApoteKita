@@ -52,9 +52,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
     setState(() => _isLoading = true);
 
-    await _authService.forgotPassword(
-      email: _emailController.text.trim(),
-    );
+    await _authService.forgotPassword(email: _emailController.text.trim());
 
     if (!mounted) return;
     setState(() {
@@ -77,7 +75,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          icon: const Icon(AppIcons.arrow_back_ios_new, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
@@ -115,7 +113,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.lock_reset_rounded,
+                AppIcons.lock_reset_rounded,
                 size: 56,
                 color: AppColors.cyan,
               ),
@@ -166,8 +164,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.done,
-                  prefixIcon:
-                      const Icon(Icons.email_outlined, color: AppColors.cyan),
+                  prefixIcon: const Icon(
+                    AppIcons.email_outlined,
+                    color: AppColors.cyan,
+                  ),
                   validator: _validateEmail,
                   onFieldSubmitted: (_) => _handleSend(),
                 ),
@@ -198,9 +198,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             shape: BoxShape.circle,
           ),
           child: const Icon(
-            Icons.mark_email_read_outlined,
+            AppIcons.mark_email_read_outlined,
             size: 56,
-            color: Colors.white,
+            color: AppColors.textPrimary,
           ),
         ),
 

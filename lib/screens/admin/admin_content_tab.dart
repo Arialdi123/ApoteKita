@@ -27,21 +27,18 @@ class AdminContentTab extends StatelessWidget {
             indicatorColor: AppColors.green,
             tabs: [
               Tab(
-                icon: Icon(Icons.article_outlined, size: 18),
+                icon: Icon(AppIcons.article_outlined, size: 18),
                 text: 'Artikel Edukasi',
               ),
               Tab(
-                icon: Icon(Icons.compare_arrows_rounded, size: 18),
+                icon: Icon(AppIcons.compare_arrows_rounded, size: 18),
                 text: 'Interaksi Obat',
               ),
             ],
           ),
         ),
         body: const TabBarView(
-          children: [
-            _AdminArticlesPane(),
-            _AdminInteractionsPane(),
-          ],
+          children: [_AdminArticlesPane(), _AdminInteractionsPane()],
         ),
       ),
     );
@@ -88,12 +85,12 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
     );
     var selectedCategory =
         (existing != null && _categories.contains(existing.category))
-            ? existing.category
-            : _categories.first;
+        ? existing.category
+        : _categories.first;
     var selectedIcon =
         (existing != null && _iconOptions.contains(existing.iconName))
-            ? existing.iconName
-            : _iconOptions.first;
+        ? existing.iconName
+        : _iconOptions.first;
 
     final formKey = GlobalKey<FormState>();
 
@@ -145,10 +142,13 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                       initialValue: selectedCategory,
                       decoration: const InputDecoration(labelText: 'Kategori'),
                       items: _categories
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          )
                           .toList(),
                       onChanged: (v) {
-                        if (v != null) setModalState(() => selectedCategory = v);
+                        if (v != null)
+                          setModalState(() => selectedCategory = v);
                       },
                     ),
                     const SizedBox(height: 12),
@@ -169,7 +169,9 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedIcon,
-                            decoration: const InputDecoration(labelText: 'Ikon'),
+                            decoration: const InputDecoration(
+                              labelText: 'Ikon',
+                            ),
                             items: _iconOptions
                                 .map(
                                   (ic) => DropdownMenuItem(
@@ -241,15 +243,17 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.brandGreen,
+                        foregroundColor: AppColors.textPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       child: Text(
-                        existing == null ? 'Simpan Artikel' : 'Perbarui Artikel',
+                        existing == null
+                            ? 'Simpan Artikel'
+                            : 'Perbarui Artikel',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -268,9 +272,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Artikel?'),
-        content: Text(
-          'Artikel "${article.title}" akan dihapus dari database.',
-        ),
+        content: Text('Artikel "${article.title}" akan dihapus dari database.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -318,7 +320,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                       onChanged: (v) => setState(() => _query = v),
                       decoration: const InputDecoration(
                         hintText: 'Cari artikel edukasi...',
-                        prefixIcon: Icon(Icons.search_rounded),
+                        prefixIcon: Icon(AppIcons.search_rounded),
                         isDense: true,
                       ),
                     ),
@@ -326,11 +328,11 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
                     onPressed: () => _openArticleForm(context),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(AppIcons.add_rounded, size: 18),
                     label: const Text('Tambah'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
                       minimumSize: const Size(0, 46),
                     ),
                   ),
@@ -363,7 +365,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Icon(
-                                  Icons.article_rounded,
+                                  AppIcons.article_rounded,
                                   color: AppColors.green,
                                 ),
                               ),
@@ -397,7 +399,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                                 onPressed: () =>
                                     _openArticleForm(context, existing: art),
                                 icon: const Icon(
-                                  Icons.edit_outlined,
+                                  AppIcons.edit_outlined,
                                   color: AppColors.cyan,
                                 ),
                               ),
@@ -405,7 +407,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                                 tooltip: 'Hapus Artikel',
                                 onPressed: () => _confirmDelete(context, art),
                                 icon: const Icon(
-                                  Icons.delete_outline_rounded,
+                                  AppIcons.delete_outline_rounded,
                                   color: AppColors.error,
                                 ),
                               ),
@@ -432,16 +434,13 @@ class _AdminInteractionsPane extends StatelessWidget {
       case InteractionLevel.caution:
         return AppColors.amber;
       case InteractionLevel.moderate:
-        return const Color(0xFFEA580C);
+        return AppColors.orange;
       case InteractionLevel.severe:
         return AppColors.error;
     }
   }
 
-  void _openInteractionForm(
-    BuildContext context, {
-    DrugInteraction? existing,
-  }) {
+  void _openInteractionForm(BuildContext context, {DrugInteraction? existing}) {
     final medService = MedicineService();
     final medicines = medService.medicinesList;
     if (medicines.length < 2) {
@@ -452,19 +451,18 @@ class _AdminInteractionsPane extends StatelessWidget {
       return;
     }
 
-    String med1Id = existing != null &&
-            medicines.any((m) => m.id == existing.medicine1Id)
+    String med1Id =
+        existing != null && medicines.any((m) => m.id == existing.medicine1Id)
         ? existing.medicine1Id
         : medicines.first.id;
-    String med2Id = existing != null &&
-            medicines.any((m) => m.id == existing.medicine2Id)
+    String med2Id =
+        existing != null && medicines.any((m) => m.id == existing.medicine2Id)
         ? existing.medicine2Id
         : medicines[1].id;
     var level = existing?.level ?? InteractionLevel.caution;
 
     final descCtrl = TextEditingController(text: existing?.description ?? '');
-    final recCtrl =
-        TextEditingController(text: existing?.recommendation ?? '');
+    final recCtrl = TextEditingController(text: existing?.recommendation ?? '');
     final formKey = GlobalKey<FormState>();
 
     showModalBottomSheet(
@@ -504,8 +502,9 @@ class _AdminInteractionsPane extends StatelessWidget {
                     DropdownButtonFormField<String>(
                       initialValue: med1Id,
                       isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Obat Pertama'),
+                      decoration: const InputDecoration(
+                        labelText: 'Obat Pertama',
+                      ),
                       items: medicines
                           .map(
                             (m) => DropdownMenuItem(
@@ -525,8 +524,9 @@ class _AdminInteractionsPane extends StatelessWidget {
                     DropdownButtonFormField<String>(
                       initialValue: med2Id,
                       isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Obat Kedua'),
+                      decoration: const InputDecoration(
+                        labelText: 'Obat Kedua',
+                      ),
                       items: medicines
                           .map(
                             (m) => DropdownMenuItem(
@@ -611,8 +611,8 @@ class _AdminInteractionsPane extends StatelessWidget {
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.brandGreen,
+                        foregroundColor: AppColors.textPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -700,11 +700,11 @@ class _AdminInteractionsPane extends StatelessWidget {
                   ),
                   ElevatedButton.icon(
                     onPressed: () => _openInteractionForm(context),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(AppIcons.add_rounded, size: 18),
                     label: const Text('Tambah'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
                       minimumSize: const Size(0, 42),
                     ),
                   ),
@@ -719,10 +719,12 @@ class _AdminInteractionsPane extends StatelessWidget {
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         final item = items[index];
-                        final Medicine? m1 =
-                            medService.getMedicineByIdSync(item.medicine1Id);
-                        final Medicine? m2 =
-                            medService.getMedicineByIdSync(item.medicine2Id);
+                        final Medicine? m1 = medService.getMedicineByIdSync(
+                          item.medicine1Id,
+                        );
+                        final Medicine? m2 = medService.getMedicineByIdSync(
+                          item.medicine2Id,
+                        );
                         final name1 = m1?.name ?? item.medicine1Id;
                         final name2 = m2?.name ?? item.medicine2Id;
                         final pairLabel = '$name1 ↔ $name2';
@@ -775,7 +777,7 @@ class _AdminInteractionsPane extends StatelessWidget {
                                       existing: item,
                                     ),
                                     icon: const Icon(
-                                      Icons.edit_outlined,
+                                      AppIcons.edit_outlined,
                                       color: AppColors.cyan,
                                       size: 20,
                                     ),
@@ -788,7 +790,7 @@ class _AdminInteractionsPane extends StatelessWidget {
                                       pairLabel,
                                     ),
                                     icon: const Icon(
-                                      Icons.delete_outline_rounded,
+                                      AppIcons.delete_outline_rounded,
                                       color: AppColors.error,
                                       size: 20,
                                     ),

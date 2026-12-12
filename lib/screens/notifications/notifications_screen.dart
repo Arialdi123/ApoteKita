@@ -15,15 +15,15 @@ class NotificationsScreen extends StatelessWidget {
   IconData _iconForType(String type) {
     switch (type) {
       case NotificationTypes.order:
-        return Icons.local_shipping_rounded;
+        return AppIcons.local_shipping_rounded;
       case NotificationTypes.prescription:
-        return Icons.description_rounded;
+        return AppIcons.description_rounded;
       case NotificationTypes.chat:
-        return Icons.chat_bubble_rounded;
+        return AppIcons.chat_bubble_rounded;
       case NotificationTypes.lowStock:
-        return Icons.warning_amber_rounded;
+        return AppIcons.warning_amber_rounded;
       default:
-        return Icons.notifications_rounded;
+        return AppIcons.notifications_rounded;
     }
   }
 
@@ -34,7 +34,7 @@ class NotificationsScreen extends StatelessWidget {
       case NotificationTypes.prescription:
         return AppColors.cyan;
       case NotificationTypes.chat:
-        return const Color(0xFF7B61FF);
+        return AppColors.cyan;
       case NotificationTypes.lowStock:
         return AppColors.error;
       default:
@@ -67,10 +67,9 @@ class NotificationsScreen extends StatelessWidget {
     switch (notif.type) {
       case NotificationTypes.order:
         if (notif.referenceId != null && notif.referenceId!.isNotEmpty) {
-          Navigator.of(context).pushNamed(
-            AppRoutes.orderDetail,
-            arguments: notif.referenceId,
-          );
+          Navigator.of(
+            context,
+          ).pushNamed(AppRoutes.orderDetail, arguments: notif.referenceId);
         } else {
           Navigator.of(context).pushNamed(AppRoutes.orders);
         }
@@ -105,10 +104,9 @@ class NotificationsScreen extends StatelessWidget {
 
       case NotificationTypes.lowStock:
         if (notif.referenceId != null && notif.referenceId!.isNotEmpty) {
-          Navigator.of(context).pushNamed(
-            AppRoutes.medicineDetail,
-            arguments: notif.referenceId,
-          );
+          Navigator.of(
+            context,
+          ).pushNamed(AppRoutes.medicineDetail, arguments: notif.referenceId);
         } else {
           Navigator.of(context).pushNamed(AppRoutes.catalog);
         }
@@ -168,7 +166,7 @@ class NotificationsScreen extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.notifications_none_rounded,
+                        AppIcons.notifications_none_rounded,
                         size: 56,
                         color: AppColors.green,
                       ),

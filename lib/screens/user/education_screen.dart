@@ -38,7 +38,7 @@ class _EducationScreenState extends State<EducationScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          icon: const Icon(AppIcons.arrow_back_ios_new, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
@@ -57,13 +57,20 @@ class _EducationScreenState extends State<EducationScreen> {
               decoration: InputDecoration(
                 hintText: 'Cari artikel edukasi...',
                 hintStyle: const TextStyle(
-                    color: AppColors.textHint, fontSize: 14),
-                prefixIcon:
-                    const Icon(Icons.search_rounded, color: AppColors.cyan),
+                  color: AppColors.textHint,
+                  fontSize: 14,
+                ),
+                prefixIcon: const Icon(
+                  AppIcons.search_rounded,
+                  color: AppColors.cyan,
+                ),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded,
-                            color: AppColors.textSecondary, size: 18),
+                        icon: const Icon(
+                          AppIcons.clear_rounded,
+                          color: AppColors.textSecondary,
+                          size: 18,
+                        ),
                         onPressed: _searchController.clear,
                       )
                     : null,
@@ -80,8 +87,10 @@ class _EducationScreenState extends State<EducationScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.cyan, width: 1.5),
+                  borderSide: const BorderSide(
+                    color: AppColors.cyan,
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -92,11 +101,12 @@ class _EducationScreenState extends State<EducationScreen> {
             child: ListenableBuilder(
               listenable: _articleService,
               builder: (context, _) {
-                final filtered =
-                    _articleService.searchArticles(_searchController.text);
+                final filtered = _articleService.searchArticles(
+                  _searchController.text,
+                );
                 if (filtered.isEmpty) {
                   return const EmptyStateWidget(
-                    icon: Icons.article_outlined,
+                    icon: AppIcons.article_outlined,
                     title: 'Artikel tidak ditemukan',
                     subtitle: 'Coba kata kunci yang berbeda.',
                   );

@@ -23,17 +23,17 @@ String formatRupiah(int amount) {
 IconData resolveMedicineIcon(String? iconType) {
   switch (iconType) {
     case 'pill':
-      return Icons.medication_rounded;
+      return AppIcons.medication_rounded;
     case 'capsule':
-      return Icons.vaccines_rounded;
+      return AppIcons.vaccines_rounded;
     case 'syrup':
-      return Icons.liquor_rounded;
+      return AppIcons.liquor_rounded;
     case 'tablet':
-      return Icons.circle_outlined;
+      return AppIcons.circle_outlined;
     case 'cream':
-      return Icons.clean_hands_rounded;
+      return AppIcons.clean_hands_rounded;
     default:
-      return Icons.medication_liquid_rounded;
+      return AppIcons.medication_liquid_rounded;
   }
 }
 
@@ -61,9 +61,11 @@ class CartBadgeIcon extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             IconButton(
-              icon: Icon(Icons.shopping_cart_rounded, color: iconColor),
+              icon: Icon(AppIcons.shopping_cart_rounded, color: iconColor),
               tooltip: 'Keranjang Belanja',
-              onPressed: onTap ?? () => Navigator.of(context).pushNamed(AppRoutes.cart),
+              onPressed:
+                  onTap ??
+                  () => Navigator.of(context).pushNamed(AppRoutes.cart),
             ),
             if (count > 0)
               Positioned(
@@ -154,7 +156,7 @@ class CartItemCard extends StatelessWidget {
             ),
             child: Icon(
               resolveMedicineIcon(item.imageIcon),
-              color: Colors.white,
+              color: hasAllergyWarning ? Colors.white : AppColors.textPrimary,
               size: 28,
             ),
           ),
@@ -185,7 +187,7 @@ class CartItemCard extends StatelessWidget {
                         message:
                             'Berpotensi memicu alergi: ${matchedAllergens.join(', ')}',
                         child: const Icon(
-                          Icons.warning_amber_rounded,
+                          AppIcons.warning_amber_rounded,
                           color: AppColors.error,
                           size: 18,
                         ),
@@ -204,8 +206,10 @@ class CartItemCard extends StatelessWidget {
                 if (hasAllergyWarning) ...[
                   const SizedBox(height: 4),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.error.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
@@ -239,8 +243,11 @@ class CartItemCard extends StatelessWidget {
             children: [
               // Tombol Delete
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded,
-                    size: 20, color: AppColors.error),
+                icon: const Icon(
+                  AppIcons.delete_outline_rounded,
+                  size: 20,
+                  color: AppColors.error,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: onDelete,
@@ -264,12 +271,15 @@ class CartItemCard extends StatelessWidget {
                           ? null
                           : () => onQuantityChanged(item.quantity - 1),
                       borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(20)),
+                        left: Radius.circular(20),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Icon(
-                          Icons.remove_rounded,
+                          AppIcons.remove_rounded,
                           size: 16,
                           color: isMinQuantity
                               ? AppColors.textHint
@@ -297,12 +307,15 @@ class CartItemCard extends StatelessWidget {
                           ? null
                           : () => onQuantityChanged(item.quantity + 1),
                       borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(20)),
+                        right: Radius.circular(20),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Icon(
-                          Icons.add_rounded,
+                          AppIcons.add_rounded,
                           size: 16,
                           color: isMaxStock
                               ? AppColors.textHint
@@ -326,11 +339,7 @@ class OrderCard extends StatelessWidget {
   final Order order;
   final VoidCallback onTap;
 
-  const OrderCard({
-    super.key,
-    required this.order,
-    required this.onTap,
-  });
+  const OrderCard({super.key, required this.order, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -385,8 +394,10 @@ class OrderCard extends StatelessWidget {
                   ],
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: status.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -416,10 +427,7 @@ class OrderCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               formattedDate,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textHint,
-              ),
+              style: const TextStyle(fontSize: 11, color: AppColors.textHint),
             ),
 
             const Divider(height: 20, color: AppColors.border),
@@ -517,7 +525,7 @@ class OrderCard extends StatelessWidget {
                     ),
                     SizedBox(width: 4),
                     Icon(
-                      Icons.arrow_forward_ios_rounded,
+                      AppIcons.arrow_forward_ios_rounded,
                       size: 12,
                       color: AppColors.cyan,
                     ),
@@ -536,10 +544,7 @@ class OrderCard extends StatelessWidget {
 class OrderStatusTimeline extends StatelessWidget {
   final Order order;
 
-  const OrderStatusTimeline({
-    super.key,
-    required this.order,
-  });
+  const OrderStatusTimeline({super.key, required this.order});
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +562,7 @@ class OrderStatusTimeline extends StatelessWidget {
         ),
         child: const Row(
           children: [
-            Icon(Icons.cancel_rounded, color: AppColors.error, size: 24),
+            Icon(AppIcons.cancel_rounded, color: AppColors.error, size: 24),
             SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -582,19 +587,17 @@ class OrderStatusTimeline extends StatelessWidget {
         subtitle: order.paymentStatus == PaymentStatus.paid
             ? 'Pembayaran Berhasil'
             : (order.paymentMethod == PaymentMethod.payAtPharmacy
-                ? 'Bayar di Apotek'
-                : 'Menunggu Pembayaran'),
+                  ? 'Bayar di Apotek'
+                  : 'Menunggu Pembayaran'),
       ),
-      const _StepItem(
-          title: 'Diproses', subtitle: 'Obat disiapkan apoteker'),
+      const _StepItem(title: 'Diproses', subtitle: 'Obat disiapkan apoteker'),
       _StepItem(
         title: isPickup ? 'Siap Diambil' : 'Sedang Dikirim',
         subtitle: isPickup
             ? 'Dapat diambil di apotek'
             : 'Dalam perjalanan oleh kurir',
       ),
-      const _StepItem(
-          title: 'Selesai', subtitle: 'Pesanan telah diterima'),
+      const _StepItem(title: 'Selesai', subtitle: 'Pesanan telah diterima'),
     ];
 
     // Determine active step index (0 to 4)
@@ -640,13 +643,19 @@ class OrderStatusTimeline extends StatelessWidget {
                         : AppColors.background,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isCompleted ? Colors.transparent : AppColors.border,
+                      color: isCompleted
+                          ? Colors.transparent
+                          : AppColors.border,
                       width: 2,
                     ),
                   ),
                   child: Center(
                     child: isCompleted
-                        ? const Icon(Icons.check, size: 14, color: Colors.white)
+                        ? const Icon(
+                            AppIcons.check,
+                            size: 14,
+                            color: AppColors.textPrimary,
+                          )
                         : Text(
                             '${index + 1}',
                             style: const TextStyle(
@@ -680,8 +689,9 @@ class OrderStatusTimeline extends StatelessWidget {
                       step.title,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isCurrent ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: isCurrent
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                         color: isCompleted
                             ? AppColors.textPrimary
                             : AppColors.textHint,
@@ -766,7 +776,7 @@ class _DownloadReceiptButtonState extends State<DownloadReceiptButton> {
               ),
             )
           : const Icon(
-              Icons.picture_as_pdf_rounded,
+              AppIcons.picture_as_pdf_rounded,
               size: 18,
               color: AppColors.cyan,
             ),
@@ -786,9 +796,7 @@ class _DownloadReceiptButtonState extends State<DownloadReceiptButton> {
           horizontal: widget.compact ? 12 : 16,
           vertical: widget.compact ? 8 : 12,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
 
