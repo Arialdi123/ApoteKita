@@ -22,6 +22,7 @@ class CartService extends ChangeNotifier {
 
   final List<CartItem> _items = [];
   String? _activeUserId;
+  int _sessionEpoch = 0;
 
   bool get _isFirebaseReady {
     try {
@@ -43,6 +44,7 @@ class CartService extends ChangeNotifier {
   /// Sinkronkan keranjang dari Cloud Firestore berdasarkan userId aktif.
   /// Panggil dengan null saat logout untuk mengosongkan state lokal.
   Future<void> setUserAndSync(String? userId) async {
+    final epoch = ++_sessionEpoch;
     if (userId == null || userId.isEmpty) {
       _activeUserId = null;
       _items.clear();
@@ -52,11 +54,18 @@ class CartService extends ChangeNotifier {
 
     final previousUserId = _activeUserId;
     _activeUserId = userId;
+    if (previousUserId != null && previousUserId != userId) {
+      _items.clear();
+      notifyListeners();
+    }
+
     final ref = _cartsRef;
     if (ref == null) return;
 
     try {
       final doc = await ref.doc(userId).get();
+      if (epoch != _sessionEpoch || _activeUserId != userId) return;
+
       if (doc.exists && doc.data() != null) {
         final rawItems = doc.data()!['items'] as List<dynamic>? ?? [];
         final remoteItems = rawItems
@@ -142,6 +151,13 @@ class CartService extends ChangeNotifier {
 
   /// Tambah obat ke keranjang
   CartResult addToCart(Medicine medicine, {int quantity = 1}) {
+    if (quantity <= 0) {
+      return const CartResult(
+        success: false,
+        message: 'Jumlah minimal adalah 1.',
+      );
+    }
+
     if (medicine.stock <= 0) {
       return const CartResult(
         success: false,

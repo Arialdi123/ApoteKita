@@ -208,6 +208,7 @@ class AuthService extends ChangeNotifier {
 
       for (final doc in snap.docs) {
         final data = doc.data();
+        data.remove('password');
         data['id'] = doc.id;
         final email = (data['email'] ?? '').toString().toLowerCase();
         final idx = _users.indexWhere(
@@ -408,16 +409,6 @@ class AuthService extends ChangeNotifier {
     );
 
     await _upsertLocalAndFirestoreUser(user, password: password);
-    // Simpan password akun staf/lokal agar bisa dipakai login langsung dari perangkat lain
-    final ref = _usersRef;
-    if (ref != null) {
-      try {
-        await ref.doc(id).set(
-          {...user.toMap(), 'password': password},
-          SetOptions(merge: true),
-        );
-      } catch (_) {}
-    }
     unawaited(_syncStaffRecipientDoc(id, role));
 
     return AuthResult(
@@ -969,19 +960,6 @@ class AuthService extends ChangeNotifier {
     }
 
     final fbUser = _firebaseAuth?.currentUser;
-    if (fbUser != null && fbUser.email == _currentUser!.email) {
-      try {
-        await fbUser.updatePassword(newPassword);
-      } on fb_auth.FirebaseAuthException catch (e) {
-        return AuthResult(
-          success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
-        );
-      } catch (e) {
-        debugPrint('Firebase updatePassword notice: $e');
-      }
-    }
-
     final userMap = _users.firstWhere(
       (u) =>
           u['email'].toString().toLowerCase() ==
@@ -990,7 +968,29 @@ class AuthService extends ChangeNotifier {
       orElse: () => {},
     );
 
-    if (userMap.isEmpty && fbUser == null) {
+    if (fbUser != null && fbUser.uid == _currentUser!.id) {
+      final email = fbUser.email;
+      if (email == null || email.isEmpty) {
+        return const AuthResult(
+          success: false,
+          message: 'Akun ini tidak mendukung perubahan password.',
+        );
+      }
+
+      try {
+        final credential = fb_auth.EmailAuthProvider.credential(
+          email: email,
+          password: oldPassword,
+        );
+        await fbUser.reauthenticateWithCredential(credential);
+        await fbUser.updatePassword(newPassword);
+      } on fb_auth.FirebaseAuthException catch (e) {
+        return AuthResult(
+          success: false,
+          message: _mapFirebaseAuthError(e.code, e.message),
+        );
+      }
+    } else if (userMap.isEmpty) {
       return const AuthResult(
         success: false,
         message: 'Password lama tidak sesuai.',
@@ -999,18 +999,6 @@ class AuthService extends ChangeNotifier {
 
     if (userMap.isNotEmpty) {
       userMap['password'] = newPassword;
-    }
-
-    final ref = _usersRef;
-    if (ref != null) {
-      try {
-        await ref.doc(_currentUser!.id).set(
-          {'password': newPassword},
-          SetOptions(merge: true),
-        );
-      } catch (e) {
-        debugPrint('Firestore update password notice: $e');
-      }
     }
 
     return const AuthResult(

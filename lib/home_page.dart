@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app/routes.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -36,7 +37,8 @@ class HomePage extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_outlined, color: Colors.black87),
-            onPressed: () {},
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.notifications),
           ),
         ],
       ),

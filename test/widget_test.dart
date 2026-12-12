@@ -112,6 +112,12 @@ void main() {
       await auth.updateCurrentUserAllergies(['Sulfa', 'Aspirin']);
       expect(auth.currentUser?.allergies, ['Sulfa', 'Aspirin']);
 
+      final wrongPassword = await auth.changePassword(
+        oldPassword: 'wrong-password',
+        newPassword: 'newpassword123',
+      );
+      expect(wrongPassword.success, isFalse);
+
       final pwdRes = await auth.changePassword(
         oldPassword: 'oldpassword',
         newPassword: 'newpassword123',
@@ -258,6 +264,22 @@ void main() {
       final orderService = OrderService();
 
       cartService.clearCart();
+      final medicine = MedicineService().getMedicineByIdSync('med-001')!;
+      expect(
+        cartService.addToCart(medicine, quantity: 0).success,
+        isFalse,
+      );
+      expect(
+        cartService.addToCart(medicine, quantity: -1).success,
+        isFalse,
+      );
+      expect(cartService.isEmpty, isTrue);
+
+      await cartService.setUserAndSync('cart-user-a');
+      cartService.addToCart(medicine);
+      await cartService.setUserAndSync('cart-user-b');
+      expect(cartService.isEmpty, isTrue);
+      await cartService.setUserAndSync(null);
 
       // Add and update a test medicine
       final createdMed = await medService.addMedicine(
@@ -650,6 +672,33 @@ void main() {
         find.textContaining('Anda tercatat alergi terhadap'),
         findsNothing,
       );
+      expect(
+        find.text(
+          'Pastikan rincian pesanan Anda sudah sesuai sebelum melanjutkan.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Kembali'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Pengiriman ke Alamat'));
+      await tester.tap(find.text('Pengiriman ke Alamat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Konfirmasi Pesanan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alamat pengiriman wajib diisi.'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'Jl. Merdeka No. 10');
+      await tester.tap(find.text('Konfirmasi Pesanan'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Pastikan rincian pesanan Anda sudah sesuai sebelum melanjutkan.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Kembali'));
+      await tester.pumpAndSettle();
 
       await tester.runAsync(() async {
         cart.clearCart();

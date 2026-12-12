@@ -21,9 +21,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   PickupMethod _selectedPickup = PickupMethod.pickup;
   PaymentMethod _selectedPayment = PaymentMethod.bankTransfer;
   bool _isSubmitting = false;
-  final TextEditingController _addressController = TextEditingController(
-    text: 'Jl. Merdeka No. 45, RT 03/RW 02, Jakarta Selatan, 12110',
-  );
+  final _addressFormKey = GlobalKey<FormState>();
+  final TextEditingController _addressController = TextEditingController();
 
   @override
   void dispose() {
@@ -41,6 +40,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           backgroundColor: AppColors.error,
         ),
       );
+      return;
+    }
+
+    if (_selectedPickup == PickupMethod.delivery &&
+        !(_addressFormKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -526,20 +530,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _addressController,
-                            maxLines: 2,
-                            style: const TextStyle(fontSize: 12),
-                            decoration: InputDecoration(
-                              hintText: 'Masukkan alamat lengkap...',
-                              filled: true,
-                              fillColor: AppColors.surface,
-                              contentPadding: const EdgeInsets.all(10),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: AppColors.border),
+                          Form(
+                            key: _addressFormKey,
+                            child: TextFormField(
+                              controller: _addressController,
+                              maxLines: 2,
+                              style: const TextStyle(fontSize: 12),
+                              decoration: InputDecoration(
+                                hintText: 'Masukkan alamat lengkap...',
+                                filled: true,
+                                fillColor: AppColors.surface,
+                                contentPadding: const EdgeInsets.all(10),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide:
+                                      const BorderSide(color: AppColors.border),
+                                ),
                               ),
+                              validator: (value) {
+                                if (_selectedPickup == PickupMethod.delivery &&
+                                    (value == null || value.trim().isEmpty)) {
+                                  return 'Alamat pengiriman wajib diisi.';
+                                }
+                                return null;
+                              },
                             ),
                           ),
                         ],
