@@ -347,10 +347,10 @@ class CartScreen extends StatelessWidget {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
-                // Navigate back or to catalog
-                Navigator.of(
-                  context,
-                ).pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  AppRoutes.catalog,
+                  (route) => route.isFirst,
+                );
               },
               icon: const Icon(AppIcons.search_rounded),
               label: const Text('Lihat Katalog'),

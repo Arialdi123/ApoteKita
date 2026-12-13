@@ -908,13 +908,7 @@ class _PegawaiProfileTab extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onTap: () async {
-                await AuthService().logout();
-                if (!context.mounted) return;
-                Navigator.of(
-                  context,
-                ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
-              },
+              onTap: () => showLogoutConfirmDialog(context),
             ),
           ],
         ),

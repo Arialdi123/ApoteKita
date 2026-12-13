@@ -158,7 +158,10 @@ class _RegisterScreenState extends State<RegisterScreen>
         context,
         'Selamat datang, ${result.user?.name ?? "Pengguna"}!',
       );
-      Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.splash,
+        (route) => false,
+      );
     } else {
       if (result.message != null && !result.message!.contains('dibatalkan')) {
         AppFeedback.showError(context, result.message!);
@@ -176,7 +179,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           context,
           'Selamat datang! Akun nomor HP berhasil diverifikasi.',
         );
-        Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+        Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.splash,
+        (route) => false,
+      );
       },
     );
   }
@@ -227,7 +233,10 @@ class _RegisterScreenState extends State<RegisterScreen>
               label: 'Masuk Sekarang',
               onPressed: () {
                 Navigator.of(ctx).pop();
-                Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  AppRoutes.splash,
+                  (route) => false,
+                );
               },
             ),
           ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/medicine.dart';
@@ -288,67 +289,91 @@ class MedicineService extends ChangeNotifier {
     if (grouped.isEmpty) return;
 
     final ref = _medicinesRef;
+    bool hasFirebaseSession = false;
     if (ref != null) {
+      try {
+        final fbUser = fb_auth.FirebaseAuth.instance.currentUser;
+        hasFirebaseSession = fbUser != null &&
+            (orderToCreate == null || fbUser.uid == orderToCreate.userId);
+      } catch (_) {
+        hasFirebaseSession = false;
+      }
+    }
+
+    if (ref != null && hasFirebaseSession) {
       final updatedStocks = <String, int>{};
 
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        // 1. Fase READ: baca semua dokumen obat terlebih dahulu sebelum menulis apa pun
-        final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-        for (final entry in grouped.entries) {
-          snapshots[entry.key] = await transaction.get(ref.doc(entry.key));
-        }
-
-        // 2. Fase VALIDASI: pastikan stok semua obat mencukupi
-        final nextStocks = <String, int>{};
-        for (final entry in grouped.entries) {
-          final snap = snapshots[entry.key]!;
-          final data = snap.data();
-          final available =
-              snap.exists && data != null ? ((data['stock'] as num?)?.toInt() ?? 0) : 0;
-          final medName =
-              snap.exists && data != null ? (data['name']?.toString() ?? entry.value.medicineName) : entry.value.medicineName;
-
-          if (!snap.exists || available < entry.value.quantity) {
-            throw InsufficientStockException(
-              medicineId: entry.key,
-              medicineName: medName,
-              requestedQty: entry.value.quantity,
-              availableStock: available < 0 ? 0 : available,
-            );
+      try {
+        await FirebaseFirestore.instance.runTransaction((transaction) async {
+          // 1. Fase READ: baca semua dokumen obat terlebih dahulu sebelum menulis apa pun
+          final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+          for (final entry in grouped.entries) {
+            snapshots[entry.key] = await transaction.get(ref.doc(entry.key));
           }
 
-          nextStocks[entry.key] = available - entry.value.quantity;
+          // 2. Fase VALIDASI: pastikan stok semua obat mencukupi
+          final nextStocks = <String, int>{};
+          for (final entry in grouped.entries) {
+            final snap = snapshots[entry.key]!;
+            final data = snap.data();
+            final available = snap.exists && data != null
+                ? ((data['stock'] as num?)?.toInt() ?? 0)
+                : 0;
+            final medName = snap.exists && data != null
+                ? (data['name']?.toString() ?? entry.value.medicineName)
+                : entry.value.medicineName;
+
+            if (!snap.exists || available < entry.value.quantity) {
+              throw InsufficientStockException(
+                medicineId: entry.key,
+                medicineName: medName,
+                requestedQty: entry.value.quantity,
+                availableStock: available < 0 ? 0 : available,
+              );
+            }
+
+            nextStocks[entry.key] = available - entry.value.quantity;
+          }
+
+          // 3. Fase WRITE: kurangi stok semua obat sekaligus & buat dokumen order secara atomik
+          for (final entry in nextStocks.entries) {
+            transaction.update(ref.doc(entry.key), {'stock': entry.value});
+          }
+
+          if (orderToCreate != null) {
+            final orderRef = FirebaseFirestore.instance
+                .collection('orders')
+                .doc(orderToCreate.id);
+            transaction.set(orderRef, orderToCreate.toMap());
+          }
+
+          updatedStocks.addAll(nextStocks);
+        });
+
+        // Sinkronkan state lokal hanya setelah transaksi Firestore berhasil commit
+        final prevStocks = <String, int>{};
+        for (final medId in updatedStocks.keys) {
+          final m = getMedicineByIdSync(medId);
+          if (m != null) prevStocks[medId] = m.stock;
         }
-
-        // 3. Fase WRITE: kurangi stok semua obat sekaligus & buat dokumen order secara atomik
-        for (final entry in nextStocks.entries) {
-          transaction.update(ref.doc(entry.key), {'stock': entry.value});
+        _applyLocalStockMap(updatedStocks);
+        for (final entry in updatedStocks.entries) {
+          final med = getMedicineByIdSync(entry.key);
+          if (med != null) {
+            _notifyIfLowStock(med, previousStock: prevStocks[entry.key]);
+          }
         }
-
-        if (orderToCreate != null) {
-          final orderRef = FirebaseFirestore.instance
-              .collection('orders')
-              .doc(orderToCreate.id);
-          transaction.set(orderRef, orderToCreate.toMap());
+        return;
+      } on InsufficientStockException {
+        rethrow;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied' && e.code != 'unavailable') {
+          rethrow;
         }
-
-        updatedStocks.addAll(nextStocks);
-      });
-
-      // Sinkronkan state lokal hanya setelah transaksi Firestore berhasil commit
-      final prevStocks = <String, int>{};
-      for (final medId in updatedStocks.keys) {
-        final m = getMedicineByIdSync(medId);
-        if (m != null) prevStocks[medId] = m.stock;
+        debugPrint(
+          '⚠️ Firestore transaction fallback ke lokal (${e.code}): ${e.message}',
+        );
       }
-      _applyLocalStockMap(updatedStocks);
-      for (final entry in updatedStocks.entries) {
-        final med = getMedicineByIdSync(entry.key);
-        if (med != null) {
-          _notifyIfLowStock(med, previousStock: prevStocks[entry.key]);
-        }
-      }
-      return;
     }
 
     // Fallback offline / unit test: tetap validasi semua item dulu (atomik all-or-nothing)

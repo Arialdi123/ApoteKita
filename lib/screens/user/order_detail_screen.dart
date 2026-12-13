@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app/theme.dart';
+import '../../config/midtrans_config.dart';
 import '../../models/order.dart';
+import '../../services/auth_service.dart';
+import '../../services/midtrans_service.dart';
 import '../../services/order_service.dart';
 import '../../widgets/order_widgets.dart';
 
@@ -18,6 +22,191 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String? _resolvedId;
   bool _isCancelling = false;
+  bool _isProcessingPayment = false;
+  String? _midtransRedirectUrl;
+  Timer? _midtransPollTimer;
+  int _pollAttempts = 0;
+
+  @override
+  void dispose() {
+    _midtransPollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startMidtransAutoPolling(String orderId) {
+    _midtransPollTimer?.cancel();
+    _pollAttempts = 0;
+    _midtransPollTimer = Timer.periodic(const Duration(seconds: 4), (timer) async {
+      if (!mounted || _pollAttempts >= 45) {
+        timer.cancel();
+        return;
+      }
+      _pollAttempts++;
+      try {
+        final status = await MidtransService().checkTransactionStatus(orderId);
+        if (!mounted) return;
+        if (status.isPaid) {
+          timer.cancel();
+          await OrderService().updatePaymentStatus(orderId, PaymentStatus.paid);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Pembayaran Midtrans berhasil dikonfirmasi (Lunas)!'),
+              backgroundColor: AppColors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        } else if (status.isFailed) {
+          timer.cancel();
+          await OrderService().updatePaymentStatus(orderId, PaymentStatus.failed);
+        }
+      } catch (_) {
+        // Abaikan error sementara saat polling otomatis
+      }
+    });
+  }
+
+  Future<void> _handleMidtransPay(Order order) async {
+    if (_isProcessingPayment) return;
+    if (_midtransRedirectUrl != null && _midtransRedirectUrl!.isNotEmpty) {
+      final opened = MidtransService().openPaymentPage(_midtransRedirectUrl!);
+      if (!opened && mounted) {
+        _showMidtransLinkDialog(_midtransRedirectUrl!);
+      }
+      return;
+    }
+    setState(() => _isProcessingPayment = true);
+    try {
+      final snap = await MidtransService().createSnapTransaction(
+        order: order,
+        customer: AuthService().currentUser,
+      );
+      if (!mounted) return;
+      setState(() => _midtransRedirectUrl = snap.redirectUrl);
+      _startMidtransAutoPolling(order.id);
+
+      final opened = MidtransService().openPaymentPage(snap.redirectUrl);
+      if (!mounted) return;
+      if (opened) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Halaman Midtrans dibuat. Jika tab terblokir popup, klik "Buka Halaman Midtrans" lagi.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        await _showMidtransLinkDialog(snap.redirectUrl);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menghubungkan ke Midtrans: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessingPayment = false);
+    }
+  }
+
+  Future<void> _showMidtransLinkDialog(String url) async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tautan Pembayaran Midtrans'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Salin dan buka tautan berikut di browser untuk menyelesaikan pembayaran:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            SelectableText(
+              url,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.cyan,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: url));
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Tautan pembayaran disalin!')),
+              );
+            },
+            child: const Text('Salin Tautan'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleMidtransCheckStatus(Order order) async {
+    if (_isProcessingPayment) return;
+    setState(() => _isProcessingPayment = true);
+    try {
+      final status = await MidtransService().checkTransactionStatus(order.id);
+      if (!mounted) return;
+
+      if (status.isPaid) {
+        await OrderService().updatePaymentStatus(order.id, PaymentStatus.paid);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pembayaran Midtrans berhasil dikonfirmasi (Lunas)!'),
+            backgroundColor: AppColors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else if (status.isFailed) {
+        await OrderService().updatePaymentStatus(order.id, PaymentStatus.failed);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Status Midtrans: ${status.transactionStatus}'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Status saat ini: ${status.transactionStatus}. Selesaikan pembayaran terlebih dahulu.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal cek status Midtrans: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessingPayment = false);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -815,6 +1004,98 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _buildPaymentSimulationBox(Order order) {
+    if (order.paymentMethod != PaymentMethod.payAtPharmacy &&
+        MidtransConfig.isConfigured) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.cyan.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.cyan.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  AppIcons.account_balance_wallet_rounded,
+                  color: AppColors.cyan,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    MidtransConfig.isProduction
+                        ? 'Pembayaran Online Midtrans'
+                        : 'Pembayaran Midtrans Sandbox',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.cyan,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _midtransRedirectUrl == null
+                  ? 'Tekan "Bayar via Midtrans" untuk membuka halaman pembayaran resmi (${order.paymentMethod.label}).'
+                  : 'Halaman Midtrans sudah dibuat. Setelah menyelesaikan pembayaran, tekan "Cek Status Pembayaran".',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isProcessingPayment
+                    ? null
+                    : () => _handleMidtransPay(order),
+                icon: _isProcessingPayment
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text(
+                  _midtransRedirectUrl == null
+                      ? 'Bayar via Midtrans'
+                      : 'Buka Halaman Midtrans',
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandGreen,
+                  foregroundColor: AppColors.textPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isProcessingPayment
+                    ? null
+                    : () => _handleMidtransCheckStatus(order),
+                icon: const Icon(AppIcons.refresh_rounded, size: 18),
+                label: const Text('Cek Status Pembayaran'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.cyan,
+                  side: const BorderSide(color: AppColors.cyan),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (order.paymentMethod == PaymentMethod.bankTransfer) {
       return Container(
         padding: const EdgeInsets.all(16),

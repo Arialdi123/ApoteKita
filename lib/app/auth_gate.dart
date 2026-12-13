@@ -35,6 +35,11 @@ class AuthGate extends StatelessWidget {
     return ListenableBuilder(
       listenable: authService,
       builder: (context, _) {
+        // Jika sedang proses logout, langsung tampilkan LoginScreen
+        if (authService.isLoggingOut) {
+          return const LoginScreen();
+        }
+
         // Jika sesi sudah aktif di AuthService (akun 4 role / Firebase tersinkron)
         if (authService.isLoggedIn && authService.currentUser != null) {
           return widgetForRole(authService.currentUser!.role);
@@ -48,9 +53,14 @@ class AuthGate extends StatelessWidget {
                 return const SplashScreenWrapper();
               }
 
-              if (snapshot.hasData && snapshot.data != null) {
+              final fbUser = snapshot.data;
+              final activeFbUser = fb_auth.FirebaseAuth.instance.currentUser;
+              if (!authService.isLoggingOut &&
+                  fbUser != null &&
+                  activeFbUser != null &&
+                  fbUser.uid == activeFbUser.uid) {
                 if (!authService.isLoggedIn) {
-                  authService.syncFromFirebaseUser(snapshot.data!);
+                  authService.syncFromFirebaseUser(fbUser);
                 }
                 final role = authService.currentUser?.role ?? UserRole.user;
                 return widgetForRole(role);

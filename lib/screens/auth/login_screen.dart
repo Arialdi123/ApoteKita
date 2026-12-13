@@ -118,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen>
       );
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.dashboardForRole(role),
+          AppRoutes.splash,
           (route) => false,
         );
       }
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen>
       );
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.dashboardForRole(role),
+          AppRoutes.splash,
           (route) => false,
         );
       }
@@ -181,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen>
           'Selamat datang! Masuk berhasil dengan nomor HP.',
         );
         Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.dashboardForRole(user.role),
+          AppRoutes.splash,
           (route) => false,
         );
       },

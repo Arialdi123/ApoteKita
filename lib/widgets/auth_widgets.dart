@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../app/routes.dart';
 import '../app/theme.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
@@ -712,4 +713,43 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
       ),
     );
   }
+}
+
+/// Dialog konfirmasi keluar yang aman terhadap perubahan state AuthGate.
+Future<void> showLogoutConfirmDialog(BuildContext context) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
+        'Keluar',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      content: const Text(
+        'Apakah Anda yakin ingin keluar dari ApoteKita?',
+        style: TextStyle(color: AppColors.textSecondary),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Ya, Keluar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  await AuthService().logout();
+  navigator.pushNamedAndRemoveUntil(AppRoutes.splash, (_) => false);
 }

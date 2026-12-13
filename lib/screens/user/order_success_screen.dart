@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/routes.dart';
 import '../../app/theme.dart';
+import '../../config/midtrans_config.dart';
 import '../../models/order.dart';
 import '../../services/order_service.dart';
 import '../../widgets/order_widgets.dart';
@@ -74,7 +75,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
         if (!didPop) {
           Navigator.of(
             context,
-          ).pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
+          ).pushNamedAndRemoveUntil(AppRoutes.splash, (route) => false);
         }
       },
       child: Scaffold(
@@ -104,7 +105,12 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                       Text(
                         order?.paymentStatus == PaymentStatus.paid
                             ? 'Pembayaran Anda berhasil. Pesanan sedang diproses oleh apoteker kami.'
-                            : 'Pesanan tercatat dan sedang diproses. Status pembayaran akan diperbarui setelah verifikasi.',
+                            : (MidtransConfig.isConfigured &&
+                                    order != null &&
+                                    order.paymentMethod !=
+                                        PaymentMethod.payAtPharmacy)
+                                ? 'Pesanan berhasil dibuat. Silakan lanjutkan pembayaran melalui Midtrans Sandbox.'
+                                : 'Pesanan tercatat dan sedang diproses. Status pembayaran akan diperbarui setelah verifikasi.',
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -127,19 +133,27 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                   height: 50,
                   child: ElevatedButton(
                     onPressed: () {
+                      final navigator = Navigator.of(context);
+                      navigator.pushNamedAndRemoveUntil(
+                        AppRoutes.splash,
+                        (route) => false,
+                      );
                       if (order != null) {
-                        Navigator.of(context).pushReplacementNamed(
+                        navigator.pushNamed(
                           AppRoutes.orderDetail,
                           arguments: order.id,
                         );
-                      } else {
-                        Navigator.of(context).pushNamedAndRemoveUntil(
-                          AppRoutes.home,
-                          (route) => false,
-                        );
                       }
                     },
-                    child: const Text('Lihat Detail Pesanan'),
+                    child: Text(
+                      (MidtransConfig.isConfigured &&
+                              order != null &&
+                              order.paymentMethod !=
+                                  PaymentMethod.payAtPharmacy &&
+                              order.paymentStatus == PaymentStatus.pending)
+                          ? 'Bayar Sekarang via Midtrans'
+                          : 'Lihat Detail Pesanan',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -149,7 +163,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                   child: OutlinedButton(
                     onPressed: () {
                       Navigator.of(context).pushNamedAndRemoveUntil(
-                        AppRoutes.home,
+                        AppRoutes.splash,
                         (route) => false,
                       );
                     },

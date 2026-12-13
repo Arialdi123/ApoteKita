@@ -8,6 +8,7 @@ import '../../models/medicine.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/auth_widgets.dart';
 import '../../widgets/notification_bell_icon.dart';
 import 'catalog_screen.dart';
 import 'orders_screen.dart';
@@ -676,7 +677,7 @@ class _ProfilTab extends StatelessWidget {
             icon: AppIcons.logout_rounded,
             label: 'Keluar',
             color: AppColors.error,
-            onTap: () => _showLogoutDialog(context),
+            onTap: () => showLogoutConfirmDialog(context),
           ),
         ],
       ),
@@ -814,47 +815,6 @@ class _ProfilTab extends StatelessWidget {
         color: color != null ? itemColor : AppColors.textSecondary,
       ),
       onTap: onTap,
-    );
-  }
-
-  void _showLogoutDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Keluar',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          'Apakah Anda yakin ingin keluar dari ApoteKita?',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () async {
-              await AuthService().logout();
-              if (!ctx.mounted) return;
-              Navigator.of(ctx).pop();
-              Navigator.of(
-                context,
-              ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
-            },
-            child: const Text('Ya, Keluar'),
-          ),
-        ],
-      ),
     );
   }
 }

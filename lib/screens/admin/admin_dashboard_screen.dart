@@ -86,12 +86,8 @@ class _AdminReportTab extends StatelessWidget {
 
   const _AdminReportTab({required this.onSwitchTab});
 
-  void _logout(BuildContext context) async {
-    await AuthService().logout();
-    if (!context.mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+  void _logout(BuildContext context) {
+    showLogoutConfirmDialog(context);
   }
 
   @override

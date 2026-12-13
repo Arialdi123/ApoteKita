@@ -92,6 +92,8 @@ class AuthService extends ChangeNotifier {
   User? _currentUser;
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
+  bool _isLoggingOut = false;
+  bool get isLoggingOut => _isLoggingOut;
 
   /// Web Client ID dari file google-services.json (client -> oauth_client dengan client_type: 3)
   static const String serverClientId =
@@ -1009,6 +1011,7 @@ class AuthService extends ChangeNotifier {
 
   // ─── Sync dari Firebase User (dipakai AuthGate) ────────────────────────────
   void syncFromFirebaseUser(fb_auth.User fbUser) {
+    if (_isLoggingOut) return;
     final localMatch = _findLocalUserMapByIdOrEmail(
       id: fbUser.uid,
       email: fbUser.email,
@@ -1050,18 +1053,28 @@ class AuthService extends ChangeNotifier {
 
   // ─── Logout ────────────────────────────────────────────────────────────────
   Future<void> logout() async {
-    try {
-      await GoogleSignIn.instance.signOut();
-    } catch (_) {}
-    try {
-      await _firebaseAuth?.signOut();
-    } catch (_) {}
-    _currentUser = null;
-    await CartService().setUserAndSync(null);
-    await OrderService().setUserSession(userId: null);
-    await ConsultationService().setUserSession(userId: null);
-    await NotificationService().setUserSession(null);
+    _isLoggingOut = true;
     notifyListeners();
+    try {
+      if (_isGoogleSignInInitialized) {
+        try {
+          await GoogleSignIn.instance
+              .signOut()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
+      }
+      try {
+        await _firebaseAuth?.signOut().timeout(const Duration(seconds: 3));
+      } catch (_) {}
+      _currentUser = null;
+      await CartService().setUserAndSync(null);
+      await OrderService().setUserSession(userId: null);
+      await ConsultationService().setUserSession(userId: null);
+      await NotificationService().setUserSession(null);
+    } finally {
+      _isLoggingOut = false;
+      notifyListeners();
+    }
   }
 
   // ─── Helper Pemetaan Pesan Error Firebase ──────────────────────────────────

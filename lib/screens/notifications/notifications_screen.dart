@@ -95,15 +95,23 @@ class NotificationsScreen extends StatelessWidget {
         break;
 
       case NotificationTypes.prescription:
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const UserConsultationTab(initialTabIndex: 1),
-          ),
-        );
+        if (role == UserRole.apoteker || role == UserRole.admin) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const UserConsultationTab(initialTabIndex: 1),
+            ),
+          );
+        }
         break;
 
       case NotificationTypes.lowStock:
-        if (notif.referenceId != null && notif.referenceId!.isNotEmpty) {
+        if (role == UserRole.apoteker ||
+            role == UserRole.pegawai ||
+            role == UserRole.admin) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        } else if (notif.referenceId != null && notif.referenceId!.isNotEmpty) {
           Navigator.of(
             context,
           ).pushNamed(AppRoutes.medicineDetail, arguments: notif.referenceId);
