@@ -107,6 +107,7 @@ class CartItemCard extends StatelessWidget {
   final CartItem item;
   final ValueChanged<int> onQuantityChanged;
   final VoidCallback onDelete;
+  final ValueChanged<bool?>? onToggleSelected;
   final List<String> matchedAllergens;
 
   const CartItemCard({
@@ -114,6 +115,7 @@ class CartItemCard extends StatelessWidget {
     required this.item,
     required this.onQuantityChanged,
     required this.onDelete,
+    this.onToggleSelected,
     this.matchedAllergens = const [],
   });
 
@@ -146,6 +148,13 @@ class CartItemCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (onToggleSelected != null)
+            Checkbox(
+              value: item.isSelected,
+              activeColor: AppColors.cyan,
+              onChanged: onToggleSelected,
+              visualDensity: VisualDensity.compact,
+            ),
           // Icon obat
           Container(
             width: 56,
@@ -606,7 +615,12 @@ class OrderStatusTimeline extends StatelessWidget {
       case OrderStatus.pending:
         activeIndex = (order.paymentStatus == PaymentStatus.paid) ? 2 : 1;
         break;
+      case OrderStatus.waitingConfirmation:
+        activeIndex = 1;
+        break;
+      case OrderStatus.needsProcessing:
       case OrderStatus.processing:
+      case OrderStatus.reported:
         activeIndex = 2;
         break;
       case OrderStatus.ready:

@@ -51,18 +51,22 @@ class User {
   final String name;
   final String email;
   final String phone;
+  final String address;
   final String? photoUrl;
   final UserRole role;
   final List<String> allergies;
+  final bool isActive;
 
   const User({
     required this.id,
     required this.name,
     required this.email,
     required this.phone,
+    this.address = '',
     this.photoUrl,
     this.role = UserRole.user,
     this.allergies = const [],
+    this.isActive = true,
   });
 
   /// Factory untuk membuat User dari Map (Firestore / lokal)
@@ -72,11 +76,13 @@ class User {
       name: map['name'] ?? '',
       email: map['email'] ?? '',
       phone: map['phone'] ?? '',
+      address: map['address'] ?? '',
       photoUrl: map['photoUrl'],
       role: UserRoleExtension.fromString(map['role']?.toString()),
       allergies: map['allergies'] is List
           ? List<String>.from(map['allergies'])
           : const [],
+      isActive: map['isActive'] != false,
     );
   }
 
@@ -86,9 +92,11 @@ class User {
       'name': name,
       'email': email,
       'phone': phone,
+      'address': address,
       if (photoUrl != null) 'photoUrl': photoUrl,
       'role': role.name,
       'allergies': allergies,
+      'isActive': isActive,
     };
   }
 
@@ -97,18 +105,22 @@ class User {
     String? name,
     String? email,
     String? phone,
+    String? address,
     String? photoUrl,
     UserRole? role,
     List<String>? allergies,
+    bool? isActive,
   }) {
     return User(
       id: id ?? this.id,
       name: name ?? this.name,
       email: email ?? this.email,
       phone: phone ?? this.phone,
+      address: address ?? this.address,
       photoUrl: photoUrl ?? this.photoUrl,
       role: role ?? this.role,
       allergies: allergies ?? this.allergies,
+      isActive: isActive ?? this.isActive,
     );
   }
 }

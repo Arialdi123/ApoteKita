@@ -340,8 +340,9 @@ class OrderService extends ChangeNotifier {
       deliveryAddress: deliveryAddress,
       paymentMethod: paymentMethod,
       paymentStatus: PaymentStatus.pending,
-      orderStatus: (paymentMethod == PaymentMethod.payAtPharmacy)
-          ? OrderStatus.processing
+      orderStatus: (paymentMethod == PaymentMethod.payAtPharmacy ||
+              paymentMethod == PaymentMethod.cod)
+          ? OrderStatus.needsProcessing
           : OrderStatus.pending,
       createdAt: now,
     );
@@ -442,9 +443,11 @@ class OrderService extends ChangeNotifier {
     final prevPaymentStatus = order.paymentStatus;
     order.paymentStatus = status;
 
-    // Jika pembayaran lunas dan status masih pending, ubah status pesanan ke processing
-    if (status == PaymentStatus.paid && order.orderStatus == OrderStatus.pending) {
-      order.orderStatus = OrderStatus.processing;
+    // Jika pembayaran lunas dan status masih menunggu bayar/konfirmasi, ubah ke perlu diproses
+    if (status == PaymentStatus.paid &&
+        (order.orderStatus == OrderStatus.pending ||
+            order.orderStatus == OrderStatus.waitingConfirmation)) {
+      order.orderStatus = OrderStatus.needsProcessing;
     }
 
     notifyListeners();
@@ -517,7 +520,8 @@ class OrderService extends ChangeNotifier {
 
     final prevStatus = order.orderStatus;
     order.orderStatus = OrderStatus.completed;
-    if (order.paymentMethod == PaymentMethod.payAtPharmacy) {
+    if (order.paymentMethod == PaymentMethod.payAtPharmacy ||
+        order.paymentMethod == PaymentMethod.cod) {
       order.paymentStatus = PaymentStatus.paid;
     }
 
@@ -645,6 +649,27 @@ class OrderService extends ChangeNotifier {
     return true;
   }
 
+  /// Unggah bukti pembayaran manual oleh pelanggan -> status berubah ke Menunggu Konfirmasi
+  bool uploadPaymentProof(
+    String orderId, {
+    required String proofBase64,
+    String? note,
+  }) {
+    final order = _findMutableOrder(orderId);
+    if (order == null) return false;
+
+    order.paymentProofBase64 = proofBase64;
+    order.paymentProofNote = note?.trim();
+    order.paymentProofUploadedAt = DateTime.now();
+    if (order.orderStatus == OrderStatus.pending) {
+      order.orderStatus = OrderStatus.waitingConfirmation;
+    }
+
+    notifyListeners();
+    _saveOrderToFirestore(order);
+    return true;
+  }
+
   /// Laporkan masalah pesanan
   bool reportProblem(
     String orderId, {
@@ -659,6 +684,7 @@ class OrderService extends ChangeNotifier {
       description: description,
       reportedAt: DateTime.now(),
     );
+    order.orderStatus = OrderStatus.reported;
 
     notifyListeners();
     _saveOrderToFirestore(order);

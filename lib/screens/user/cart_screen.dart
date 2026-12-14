@@ -113,6 +113,43 @@ class CartScreen extends StatelessWidget {
                       ),
                     if (interactionWarnings.isNotEmpty)
                       _buildInteractionWarningsBanner(interactionWarnings),
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: cartService.allSelected,
+                            activeColor: AppColors.cyan,
+                            onChanged: (v) =>
+                                cartService.selectAll(v ?? false),
+                          ),
+                          const Text(
+                            'Pilih Semua',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${cartService.selectedItems.length}/${cartService.items.length} dipilih',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     ...cartService.items.map((item) {
                       final itemMatches =
                           AllergyChecker.findMatchingAllergensForCartItem(
@@ -125,6 +162,8 @@ class CartScreen extends StatelessWidget {
                       return CartItemCard(
                         item: item,
                         matchedAllergens: itemMatches,
+                        onToggleSelected: (_) =>
+                            cartService.toggleItemSelection(item.medicineId),
                         onQuantityChanged: (newQty) {
                           final res = cartService.updateQuantity(
                             item.medicineId,
@@ -407,7 +446,7 @@ class CartScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatRupiah(cartService.subtotal),
+                  formatRupiah(cartService.selectedSubtotal),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -423,9 +462,11 @@ class CartScreen extends StatelessWidget {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed(AppRoutes.checkout);
-                },
+                onPressed: cartService.selectedItems.isEmpty
+                    ? null
+                    : () {
+                        Navigator.of(context).pushNamed(AppRoutes.checkout);
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.brandGreen,
                   foregroundColor: AppColors.textPrimary,

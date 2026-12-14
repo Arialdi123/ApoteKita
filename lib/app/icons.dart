@@ -6,15 +6,21 @@ import 'package:flutter/material.dart';
 class AppIcons {
   AppIcons._();
 
+  static const IconData access_time_rounded = Icons.access_time_rounded;
   static const IconData account_balance_rounded = Icons.account_balance_rounded;
   static const IconData account_balance_wallet_rounded =
       Icons.account_balance_wallet_rounded;
   static const IconData add = Icons.add_rounded;
+  static const IconData add_alarm_rounded = Icons.add_alarm_rounded;
   static const IconData add_circle_outline_rounded =
       Icons.add_circle_outline_rounded;
   static const IconData add_rounded = Icons.add_rounded;
   static const IconData add_shopping_cart_rounded =
       Icons.add_shopping_cart_rounded;
+  static const IconData admin_panel_settings_rounded =
+      Icons.admin_panel_settings_rounded;
+  static const IconData alarm_add_rounded = Icons.alarm_add_rounded;
+  static const IconData alarm_rounded = Icons.alarm_rounded;
   static const IconData analytics_rounded = Icons.analytics_rounded;
   static const IconData arrow_back_ios_new = Icons.arrow_back_ios_new_rounded;
   static const IconData arrow_drop_down = Icons.keyboard_arrow_down_rounded;
@@ -89,8 +95,10 @@ class AppIcons {
   static const IconData lock_outline = Icons.lock_outline_rounded;
   static const IconData lock_person_outlined = Icons.lock_person_rounded;
   static const IconData lock_reset_rounded = Icons.lock_reset_rounded;
+  static const IconData login_rounded = Icons.login_rounded;
   static const IconData logout_rounded = Icons.logout_rounded;
   static const IconData manage_accounts_rounded = Icons.manage_accounts_rounded;
+  static const IconData menu_rounded = Icons.menu_rounded;
   static const IconData mark_chat_unread_rounded =
       Icons.mark_chat_unread_rounded;
   static const IconData mark_email_read_outlined =
@@ -115,6 +123,7 @@ class AppIcons {
   static const IconData person_add_alt_1_rounded =
       Icons.person_add_alt_1_rounded;
   static const IconData person_outline = Icons.person_outline_rounded;
+  static const IconData person_outline_rounded = Icons.person_outline_rounded;
   static const IconData person_rounded = Icons.person_rounded;
   static const IconData phone_android_rounded = Icons.phone_android_rounded;
   static const IconData phone_iphone_rounded = Icons.phone_iphone_rounded;
@@ -139,6 +148,8 @@ class AppIcons {
   static const IconData send_rounded = Icons.send_rounded;
   static const IconData shopping_bag_outlined = Icons.shopping_bag_rounded;
   static const IconData shopping_cart_rounded = Icons.shopping_cart_rounded;
+  static const IconData smart_toy_outlined = Icons.smart_toy_outlined;
+  static const IconData sort_rounded = Icons.sort_rounded;
   static const IconData spa_rounded = Icons.spa_rounded;
   static const IconData store_mall_directory_rounded =
       Icons.store_mall_directory_rounded;

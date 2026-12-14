@@ -281,7 +281,12 @@ class _BerandaTabState extends State<_BerandaTab> {
                   // ── Banner Promo ──────────────────────────────────────────
                   _buildBanner(),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
+
+                  // ── Layanan Kesehatan Cepat ───────────────────────────────
+                  _buildHealthShortcuts(context),
+
+                  const SizedBox(height: 24),
 
                   // ── Kategori Cepat ────────────────────────────────────────
                   _buildSectionTitle(
@@ -321,6 +326,75 @@ class _BerandaTabState extends State<_BerandaTab> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHealthShortcuts(BuildContext context) {
+    final shortcuts = [
+      (
+        icon: AppIcons.alarm_rounded,
+        label: 'Pengingat Obat',
+        color: AppColors.cyan,
+        route: AppRoutes.medicationReminder,
+      ),
+      (
+        icon: AppIcons.smart_toy_outlined,
+        label: 'Chatbot AI',
+        color: AppColors.green,
+        route: AppRoutes.chatbot,
+      ),
+      (
+        icon: AppIcons.compare_arrows_rounded,
+        label: 'Cek Interaksi',
+        color: AppColors.warning,
+        route: AppRoutes.drugInteraction,
+      ),
+    ];
+
+    return Row(
+      children: shortcuts.map((s) {
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: InkWell(
+              onTap: () => Navigator.of(context).pushNamed(s.route),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: s.color.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(s.icon, color: s.color, size: 20),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      s.label,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -572,74 +646,118 @@ class _ProfilTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService().currentUser;
+    final authService = AuthService();
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Profil Saya',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          children: [
-            // ── Avatar ─────────────────────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(
-                color: AppColors.green,
-                shape: BoxShape.circle,
-              ),
-              child: Container(
-                width: 90,
-                height: 90,
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  shape: BoxShape.circle,
+    return ListenableBuilder(
+      listenable: authService,
+      builder: (context, _) {
+        final user = authService.currentUser;
+        final isGuest = authService.isGuestMode || user == null;
+
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            title: const Text(
+              'Profil Saya',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+            ),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              children: [
+                // ── Avatar ─────────────────────────────────────────────────────
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: AppColors.green,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Container(
+                    width: 90,
+                    height: 90,
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: (user?.photoUrl != null &&
+                            user!.photoUrl!.startsWith('http'))
+                        ? Image.network(
+                            user.photoUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              AppIcons.person_rounded,
+                              size: 52,
+                              color: AppColors.green,
+                            ),
+                          )
+                        : const Icon(
+                            AppIcons.person_rounded,
+                            size: 52,
+                            color: AppColors.green,
+                          ),
+                  ),
                 ),
-                child: const Icon(
-                  AppIcons.person_rounded,
-                  size: 52,
-                  color: AppColors.green,
+
+                const SizedBox(height: 14),
+
+                Text(
+                  isGuest ? 'Pengunjung (Mode Tamu)' : user.name,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 4),
+                Text(
+                  isGuest
+                      ? 'Masuk untuk mengakses riwayat pesanan & pengingat obat'
+                      : user.email,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (!isGuest && user.phone.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    user.phone,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (!isGuest && user.address.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    user.address,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+
+                const SizedBox(height: 24),
+
+                // ── Menu Card ──────────────────────────────────────────────────
+                _buildMenuCard(context, isGuest: isGuest),
+
+                const SizedBox(height: 80),
+              ],
             ),
-
-            const SizedBox(height: 14),
-
-            Text(
-              user?.name ?? 'Pengguna',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              user?.email ?? '',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-
-            const SizedBox(height: 28),
-
-            // ── Menu Card ──────────────────────────────────────────────────
-            _buildMenuCard(context),
-
-            const SizedBox(height: 80),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildMenuCard(BuildContext context) {
+  Widget _buildMenuCard(BuildContext context, {required bool isGuest}) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -654,10 +772,31 @@ class _ProfilTab extends StatelessWidget {
       ),
       child: Column(
         children: [
+          if (!isGuest) ...[
+            _buildMenuItem(
+              icon: AppIcons.person_outline_rounded,
+              label: 'Edit Profil & Alamat',
+              onTap: () => _showEditProfileDialog(context),
+            ),
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+            _buildMenuItem(
+              icon: AppIcons.alarm_rounded,
+              label: 'Pengingat Jadwal Minum Obat',
+              onTap: () => Navigator.of(context)
+                  .pushNamed(AppRoutes.medicationReminder),
+            ),
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+            _buildMenuItem(
+              icon: AppIcons.warning_amber_rounded,
+              label: 'Riwayat Alergi Obat',
+              onTap: () => _showAllergiesDialog(context),
+            ),
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+          ],
           _buildMenuItem(
-            icon: AppIcons.warning_amber_rounded,
-            label: 'Riwayat Alergi Obat',
-            onTap: () => _showAllergiesDialog(context),
+            icon: AppIcons.smart_toy_outlined,
+            label: 'Asisten Virtual (Chatbot)',
+            onTap: () => Navigator.of(context).pushNamed(AppRoutes.chatbot),
           ),
           const Divider(height: 1, color: AppColors.border, indent: 56),
           _buildMenuItem(
@@ -665,21 +804,121 @@ class _ProfilTab extends StatelessWidget {
             label: 'Pusat Bantuan (FAQ)',
             onTap: () => _showFaqSheet(context),
           ),
-          const Divider(height: 1, color: AppColors.border, indent: 56),
-          _buildMenuItem(
-            icon: AppIcons.lock_outline,
-            label: 'Ubah Password',
-            onTap: () =>
-                Navigator.of(context).pushNamed(AppRoutes.changePassword),
-          ),
-          const Divider(height: 1, color: AppColors.border, indent: 56),
-          _buildMenuItem(
-            icon: AppIcons.logout_rounded,
-            label: 'Keluar',
-            color: AppColors.error,
-            onTap: () => showLogoutConfirmDialog(context),
-          ),
+          if (!isGuest) ...[
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+            _buildMenuItem(
+              icon: AppIcons.lock_outline,
+              label: 'Keamanan Akun & Ubah Password',
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.changePassword),
+            ),
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+            _buildMenuItem(
+              icon: AppIcons.logout_rounded,
+              label: 'Keluar',
+              color: AppColors.error,
+              onTap: () => showLogoutConfirmDialog(context),
+            ),
+          ] else ...[
+            const Divider(height: 1, color: AppColors.border, indent: 56),
+            _buildMenuItem(
+              icon: AppIcons.login_rounded,
+              label: 'Masuk / Daftar Akun',
+              color: AppColors.cyan,
+              onTap: () => AuthService().exitGuestMode(),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  void _showEditProfileDialog(BuildContext context) {
+    final authService = AuthService();
+    final user = authService.currentUser;
+    if (user == null) return;
+
+    final nameCtrl = TextEditingController(text: user.name);
+    final phoneCtrl = TextEditingController(text: user.phone);
+    final addressCtrl = TextEditingController(text: user.address);
+    final photoCtrl = TextEditingController(text: user.photoUrl ?? '');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Edit Profil & Alamat',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Nomor Telepon'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: addressCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Alamat Pengiriman Utama',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: photoCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'URL Foto Profil (Opsional)',
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                onPressed: () async {
+                  if (nameCtrl.text.trim().isEmpty) return;
+                  await authService.updateCurrentUserProfile(
+                    name: nameCtrl.text,
+                    phone: phoneCtrl.text,
+                    address: addressCtrl.text,
+                    photoUrl: photoCtrl.text.trim().isEmpty
+                        ? null
+                        : photoCtrl.text.trim(),
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.cyan,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: const Text(
+                  'Simpan Perubahan',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

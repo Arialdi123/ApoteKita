@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../app/theme.dart';
 import '../../config/midtrans_config.dart';
 import '../../models/order.dart';
 import '../../services/auth_service.dart';
 import '../../services/midtrans_service.dart';
 import '../../services/order_service.dart';
+import '../../utils/prescription_image_helper.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/prescription_image_preview.dart';
 
 /// Halaman Detail Pesanan & Tracking
 class OrderDetailScreen extends StatefulWidget {
@@ -1003,6 +1006,43 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  Future<void> _handleUploadPaymentProof(
+    Order order, {
+    required bool fromCamera,
+  }) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+      );
+      if (picked == null) return;
+      final rawBytes = await picked.readAsBytes();
+      final processed = PrescriptionImageHelper.processRawBytes(rawBytes);
+      if (!mounted) return;
+
+      OrderService().uploadPaymentProof(
+        order.id,
+        proofBase64: processed.base64Data,
+        note: 'Bukti pembayaran diunggah oleh pelanggan',
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Bukti pembayaran berhasil diunggah. Menunggu konfirmasi apoteker/admin.',
+          ),
+          backgroundColor: AppColors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memproses gambar: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Widget _buildPaymentSimulationBox(Order order) {
     if (order.paymentMethod != PaymentMethod.payAtPharmacy &&
         MidtransConfig.isConfigured) {
@@ -1157,24 +1197,51 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _handlePayTransfer(order),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brandGreen,
-                  foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+            if (order.paymentProofBase64 != null &&
+                order.paymentProofBase64!.isNotEmpty) ...[
+              const Text(
+                'Bukti Pembayaran Terunggah:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              PrescriptionImagePreview(
+                imageBase64: order.paymentProofBase64,
+                height: 140,
+              ),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        _handleUploadPaymentProof(order, fromCamera: false),
+                    icon: const Icon(AppIcons.photo_library_outlined, size: 16),
+                    label: const Text('Unggah Bukti'),
                   ),
                 ),
-                child: const Text('Saya Sudah Membayar'),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => _handlePayTransfer(order),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text('Simulasi Lunas'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       );
-    } else if (order.paymentMethod == PaymentMethod.eWallet) {
+    } else if (order.paymentMethod == PaymentMethod.eWallet ||
+        order.paymentMethod == PaymentMethod.qris ||
+        order.paymentMethod == PaymentMethod.dana) {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -1185,17 +1252,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(
+                const Icon(
                   AppIcons.qr_code_2_rounded,
                   color: AppColors.green,
                   size: 20,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  'Simulasi Pembayaran E-Wallet (QRIS)',
-                  style: TextStyle(
+                  'Pembayaran ${order.paymentMethod.label}',
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.green,
@@ -1205,23 +1272,43 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Tekan tombol di bawah untuk menyelesaikan simulasi pembayaran instan via E-Wallet.',
+              'Unggah bukti pembayaran atau gunakan simulasi bayar instan.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
+            if (order.paymentProofBase64 != null &&
+                order.paymentProofBase64!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              PrescriptionImagePreview(
+                imageBase64: order.paymentProofBase64,
+                height: 140,
+              ),
+            ],
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _handlePayEWallet(order),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brandGreen,
-                  foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        _handleUploadPaymentProof(order, fromCamera: false),
+                    icon: const Icon(AppIcons.photo_library_outlined, size: 16),
+                    label: const Text('Unggah Bukti'),
                   ),
                 ),
-                child: const Text('Bayar Sekarang'),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => _handlePayEWallet(order),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text('Bayar Sekarang'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

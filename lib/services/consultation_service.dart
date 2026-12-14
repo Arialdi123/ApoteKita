@@ -378,6 +378,8 @@ class ConsultationService extends ChangeNotifier {
     required List<String> approvedMedicineIds,
     required String pharmacistNote,
     required String pharmacistName,
+    int? customTotalPrice,
+    String? prescriptionItemsSummary,
   }) async {
     final idx = _prescriptions.indexWhere((p) => p.id == id);
     if (idx == -1) return;
@@ -387,6 +389,13 @@ class ConsultationService extends ChangeNotifier {
     item.approvedMedicineIds = approvedMedicineIds;
     item.pharmacistNote = pharmacistNote.trim();
     item.validatedBy = pharmacistName;
+    if (customTotalPrice != null && customTotalPrice > 0) {
+      item.customTotalPrice = customTotalPrice;
+    }
+    if (prescriptionItemsSummary != null &&
+        prescriptionItemsSummary.trim().isNotEmpty) {
+      item.prescriptionItemsSummary = prescriptionItemsSummary.trim();
+    }
     notifyListeners();
 
     final presRef = _prescriptionsRef;

@@ -4,11 +4,14 @@ import '../../app/routes.dart';
 import '../../models/user.dart';
 import '../../models/medicine.dart';
 import '../../models/order.dart';
+import '../../models/consultation.dart';
 import '../../services/article_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/consultation_service.dart';
 import '../../services/interaction_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/order_service.dart';
+import '../../services/receipt_pdf_service.dart';
 import 'admin_content_tab.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
@@ -29,13 +32,16 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService().currentUser;
     final pages = [
       _AdminReportTab(
         onSwitchTab: (idx) => setState(() => _selectedIndex = idx),
+        onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
       ),
       const _AdminMedicineCrudTab(),
       const _AdminTransactionsTab(),
@@ -44,6 +50,75 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ];
 
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              UserAccountsDrawerHeader(
+                decoration: const BoxDecoration(color: AppColors.cyan),
+                accountName: Text(user?.name ?? 'Admin ApoteKita'),
+                accountEmail: Text(user?.email ?? 'admin@apotekkita.com'),
+                currentAccountPicture: const CircleAvatar(
+                  backgroundColor: Colors.white,
+                  child: Icon(
+                    AppIcons.admin_panel_settings_rounded,
+                    color: AppColors.cyan,
+                    size: 32,
+                  ),
+                ),
+              ),
+              for (final item in [
+                (0, 'Dashboard & Analitik', AppIcons.analytics_rounded),
+                (1, 'Manajemen Data Obat', AppIcons.medication_rounded),
+                (2, 'Manajemen Transaksi', AppIcons.receipt_long_rounded),
+                (3, 'Manajemen Pengguna', AppIcons.manage_accounts_rounded),
+                (4, 'Konten Edukasi & Interaksi', AppIcons.library_books_rounded),
+              ])
+                ListTile(
+                  leading: Icon(
+                    item.$3,
+                    color: _selectedIndex == item.$1
+                        ? AppColors.cyan
+                        : AppColors.textSecondary,
+                  ),
+                  title: Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontWeight: _selectedIndex == item.$1
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                    ),
+                  ),
+                  selected: _selectedIndex == item.$1,
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() => _selectedIndex = item.$1);
+                  },
+                ),
+              const Spacer(),
+              const Divider(),
+              ListTile(
+                leading: const Icon(
+                  AppIcons.logout_rounded,
+                  color: AppColors.error,
+                ),
+                title: const Text(
+                  'Keluar Admin',
+                  style: TextStyle(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  showLogoutConfirmDialog(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: CurvedFooterBar(
         selectedIndex: _selectedIndex,
@@ -83,8 +158,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 // ─── Tab 1: Ringkasan Manajemen & Laporan Penjualan/Kinerja ───────────────────
 class _AdminReportTab extends StatelessWidget {
   final ValueChanged<int> onSwitchTab;
+  final VoidCallback onOpenDrawer;
 
-  const _AdminReportTab({required this.onSwitchTab});
+  const _AdminReportTab({
+    required this.onSwitchTab,
+    required this.onOpenDrawer,
+  });
 
   void _logout(BuildContext context) {
     showLogoutConfirmDialog(context);
@@ -95,13 +174,22 @@ class _AdminReportTab extends StatelessWidget {
     final authService = AuthService();
     final medService = MedicineService();
     final orderService = OrderService();
+    final consultService = ConsultationService();
 
     return ListenableBuilder(
-      listenable: Listenable.merge([authService, medService, orderService]),
+      listenable: Listenable.merge([
+        authService,
+        medService,
+        orderService,
+        consultService,
+      ]),
       builder: (context, _) {
         final orders = orderService.orders;
         final meds = medService.medicinesList;
         final users = authService.allUsers;
+        final customerCount =
+            users.where((u) => u.role == UserRole.user).length;
+        final staffCount = users.length - customerCount;
 
         final validOrders = orders
             .where((o) => o.orderStatus != OrderStatus.cancelled)
@@ -116,23 +204,119 @@ class _AdminReportTab extends StatelessWidget {
             .where((o) => o.orderStatus == OrderStatus.completed)
             .length;
 
+        // Pertumbuhan 7 hari terakhir vs 7 hari sebelumnya
+        final now = DateTime.now();
+        final last7Cutoff = now.subtract(const Duration(days: 7));
+        final prev7Cutoff = now.subtract(const Duration(days: 14));
+        final last7Rev = validOrders
+            .where((o) => o.createdAt.isAfter(last7Cutoff))
+            .fold<int>(0, (s, o) => s + o.total);
+        final prev7Rev = validOrders
+            .where(
+              (o) =>
+                  o.createdAt.isAfter(prev7Cutoff) &&
+                  o.createdAt.isBefore(last7Cutoff),
+            )
+            .fold<int>(0, (s, o) => s + o.total);
+        final growthPct = prev7Rev == 0
+            ? (last7Rev > 0 ? 100.0 : 0.0)
+            : ((last7Rev - prev7Rev) / prev7Rev) * 100.0;
+
+        // Penjualan harian 7 hari terakhir untuk grafik
+        final List<({String day, int total})> weeklyBars = List.generate(7, (i) {
+          final target = now.subtract(Duration(days: 6 - i));
+          final dayTotal = validOrders
+              .where(
+                (o) =>
+                    o.createdAt.year == target.year &&
+                    o.createdAt.month == target.month &&
+                    o.createdAt.day == target.day,
+              )
+              .fold<int>(0, (s, o) => s + o.total);
+          const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+          return (day: dayNames[target.weekday - 1], total: dayTotal);
+        });
+        final maxWeeklyBar = weeklyBars.fold<int>(
+          1,
+          (m, b) => b.total > m ? b.total : m,
+        );
+
+        // Produk terlaris
+        final productSales = <String, int>{};
+        for (final o in validOrders) {
+          for (final item in o.items) {
+            productSales[item.medicineName] =
+                (productSales[item.medicineName] ?? 0) + item.quantity;
+          }
+        }
+        final topProducts = productSales.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        final top5Products = topProducts.take(5).toList();
+
+        // Aktivitas apoteker
+        final validatedPrescriptions = consultService.prescriptions
+            .where((p) => p.status != PrescriptionStatus.pending)
+            .length;
+        final activeConsultations = consultService.activeThreadCount;
+
         final transferCount = orders
             .where((o) => o.paymentMethod == PaymentMethod.bankTransfer)
             .length;
-        final ewalletCount = orders
-            .where((o) => o.paymentMethod == PaymentMethod.eWallet)
+        final qrisDanaCount = orders
+            .where(
+              (o) =>
+                  o.paymentMethod == PaymentMethod.eWallet ||
+                  o.paymentMethod == PaymentMethod.qris ||
+                  o.paymentMethod == PaymentMethod.dana,
+            )
             .length;
-        final cashCount = orders
-            .where((o) => o.paymentMethod == PaymentMethod.payAtPharmacy)
+        final cashCodCount = orders
+            .where(
+              (o) =>
+                  o.paymentMethod == PaymentMethod.payAtPharmacy ||
+                  o.paymentMethod == PaymentMethod.cod,
+            )
             .length;
+
+        final criticalCount = medService.criticalStockMedicines.length;
+        final outCount = medService.outOfStockMedicines.length;
 
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
-            automaticallyImplyLeading: false,
+            leading: IconButton(
+              tooltip: 'Menu Sidebar',
+              icon: const Icon(AppIcons.menu_rounded),
+              onPressed: onOpenDrawer,
+            ),
             title: const Text('Dashboard Admin'),
             actions: [
               const NotificationBellIcon(),
+              IconButton(
+                tooltip: 'Ekspor Laporan PDF',
+                onPressed: () async {
+                  await ReceiptPdfService.downloadOrPrintAdminReport(
+                    periodLabel: 'Semua Periode',
+                    paidRevenue: paidRevenue,
+                    unpaidRevenue: unpaidRevenue,
+                    totalOrders: orders.length,
+                    completedOrders: completedCount,
+                    totalCustomers: customerCount,
+                    totalStaff: staffCount,
+                    lowStockCount: criticalCount,
+                    outOfStockCount: outCount,
+                    validatedPrescriptions: validatedPrescriptions,
+                    activeConsultations: activeConsultations,
+                    topProducts: top5Products,
+                    paymentBreakdown: {
+                      'Transfer Bank (BCA)': transferCount,
+                      'QRIS / DANA / E-Wallet': qrisDanaCount,
+                      'Bayar di Apotek / COD': cashCodCount,
+                    },
+                  );
+                },
+                icon: const Icon(AppIcons.picture_as_pdf_rounded),
+              ),
               IconButton(
                 tooltip: 'Sinkronkan Firestore',
                 onPressed: () {
@@ -184,13 +368,44 @@ class _AdminReportTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        formatRupiah(paidRevenue),
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                formatRupiah(paidRevenue),
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${growthPct >= 0 ? '+' : ''}${growthPct.toStringAsFixed(0)}% (7h)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: growthPct >= 0
+                                    ? AppColors.green
+                                    : AppColors.error,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -218,6 +433,44 @@ class _AdminReportTab extends StatelessWidget {
                   ),
                 ),
 
+                if (criticalCount > 0 || outCount > 0) ...[
+                  const SizedBox(height: 14),
+                  InkWell(
+                    onTap: () => onSwitchTab(1),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            AppIcons.warning_amber_rounded,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Peringatan Stok: $criticalCount obat menipis & $outCount obat habis! Ketuk untuk kelola stok.',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 16),
 
                 // 4 KPI Cards
@@ -244,15 +497,15 @@ class _AdminReportTab extends StatelessWidget {
                       onTap: () => onSwitchTab(2),
                     ),
                     _AdminMetricCard(
-                      label: 'Total Akun & Staf',
-                      value: '${users.length} Akun',
+                      label: 'Pelanggan / Staf',
+                      value: '$customerCount / $staffCount',
                       icon: AppIcons.people_alt_rounded,
                       color: AppColors.cyan,
                       onTap: () => onSwitchTab(3),
                     ),
                     _AdminMetricCard(
-                      label: 'Stok Menipis',
-                      value: '${medService.lowStockMedicines.length} Obat',
+                      label: 'Stok Menipis / Habis',
+                      value: '$criticalCount / $outCount',
                       icon: AppIcons.warning_amber_rounded,
                       color: AppColors.error,
                       onTap: () => onSwitchTab(1),
@@ -261,6 +514,139 @@ class _AdminReportTab extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 20),
+
+                // Grafik Penjualan Mingguan
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Grafik Penjualan 7 Hari Terakhir',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 132,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: weeklyBars.map((b) {
+                            final ratio = b.total / maxWeeklyBar;
+                            return Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      b.total > 0
+                                          ? '${(b.total / 1000).round()}k'
+                                          : '0',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      height: (64 * ratio).clamp(6.0, 64.0),
+                                      decoration: BoxDecoration(
+                                        color: b.total > 0
+                                            ? AppColors.cyan
+                                            : AppColors.border,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      b.day,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Produk Terlaris & Aktivitas Apoteker
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Produk Terlaris & Aktivitas Apoteker',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Divider(height: 20, color: AppColors.border),
+                      _ReportRow(
+                        label: 'Resep Divalidasi Apoteker',
+                        value: '$validatedPrescriptions resep',
+                      ),
+                      const SizedBox(height: 6),
+                      _ReportRow(
+                        label: 'Sesi Chat Konsultasi Aktif',
+                        value: '$activeConsultations sesi',
+                      ),
+                      const Divider(height: 20, color: AppColors.border),
+                      if (top5Products.isEmpty)
+                        const Text(
+                          'Belum ada produk terjual.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        )
+                      else
+                        ...top5Products.map(
+                          (e) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: _ReportRow(
+                              label: e.key,
+                              value: '${e.value} terjual',
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
 
                 // Laporan Kinerja Metode Pembayaran
                 Container(
@@ -288,13 +674,13 @@ class _AdminReportTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       _ReportRow(
-                        label: 'E-Wallet / QRIS',
-                        value: '$ewalletCount transaksi',
+                        label: 'QRIS / DANA / E-Wallet',
+                        value: '$qrisDanaCount transaksi',
                       ),
                       const SizedBox(height: 8),
                       _ReportRow(
-                        label: 'Bayar di Apotek (Kasir)',
-                        value: '$cashCount transaksi',
+                        label: 'Bayar di Apotek / COD',
+                        value: '$cashCodCount transaksi',
                       ),
                       const Divider(height: 20, color: AppColors.border),
                       _ReportRow(
@@ -374,6 +760,8 @@ class _AdminMedicineCrudTab extends StatefulWidget {
 class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
   String _query = '';
   String _selectedCat = MedicineCategory.all;
+  StockFilterOption _stockFilter = StockFilterOption.all;
+  MedicineSortOption _sortOption = MedicineSortOption.defaultOrder;
 
   void _openMedicineForm(BuildContext context, {Medicine? existing}) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
@@ -414,6 +802,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
         (existing != null && categories.contains(existing.category))
         ? existing.category
         : categories.first;
+    bool requiresPrescription = existing?.requiresPrescription ?? false;
 
     final formKey = GlobalKey<FormState>();
 
@@ -537,7 +926,35 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                         labelText: 'Dosis & Aturan Pakai',
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: sideEffectsCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Efek Samping',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: warningCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Peringatan & Penyimpanan',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: requiresPrescription,
+                      title: const Text(
+                        'Wajib Resep Dokter',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                      onChanged: (val) => setModalState(
+                        () => requiresPrescription = val ?? false,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -559,6 +976,7 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                             warning: warningCtrl.text.trim(),
                             genericName: genericCtrl.text.trim(),
                             unit: unitCtrl.text.trim(),
+                            requiresPrescription: requiresPrescription,
                             keywords: nameCtrl.text.trim().toLowerCase().split(
                               ' ',
                             ),
@@ -636,6 +1054,8 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
           source: medService.medicinesList,
           query: _query,
           category: _selectedCat,
+          stockFilter: _stockFilter,
+          sortOption: _sortOption,
         );
 
         return Scaffold(
@@ -688,6 +1108,77 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                       onSelected: (_) => setState(() => _selectedCat = cat),
                     );
                   },
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: StockFilterOption.values.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 6),
+                          itemBuilder: (context, i) {
+                            final opt = StockFilterOption.values[i];
+                            return ChoiceChip(
+                              label: Text(
+                                opt.label,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              selected: _stockFilter == opt,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) =>
+                                  setState(() => _stockFilter = opt),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<MedicineSortOption>(
+                      tooltip: 'Urutkan Obat',
+                      initialValue: _sortOption,
+                      onSelected: (opt) => setState(() => _sortOption = opt),
+                      itemBuilder: (_) => MedicineSortOption.values
+                          .map(
+                            (o) => PopupMenuItem(value: o, child: Text(o.label)),
+                          )
+                          .toList(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              AppIcons.sort_rounded,
+                              size: 16,
+                              color: AppColors.cyan,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Urutkan',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 6),
@@ -978,6 +1469,127 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
     }
   }
 
+  void _showEditUserSheet(BuildContext context, User user) {
+    final nameCtrl = TextEditingController(text: user.name);
+    final emailCtrl = TextEditingController(text: user.email);
+    final phoneCtrl = TextEditingController(text: user.phone);
+    UserRole selectedRole = user.role;
+    bool isActive = user.isActive;
+    final formKey = GlobalKey<FormState>();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(modalCtx).viewInsets.bottom,
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Edit Data Pengguna',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Lengkap',
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Nama wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Login',
+                      ),
+                      validator: (v) => (v == null || !v.contains('@'))
+                          ? 'Email tidak valid'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor Telepon',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<UserRole>(
+                      initialValue: selectedRole,
+                      decoration: const InputDecoration(labelText: 'Role Akun'),
+                      items: UserRole.values
+                          .map(
+                            (r) => DropdownMenuItem(
+                              value: r,
+                              child: Text('${r.label} — ${r.subtitle}'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (r) {
+                        if (r != null) setModalState(() => selectedRole = r);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Status Akun Aktif'),
+                      value: isActive,
+                      onChanged: (v) => setModalState(() => isActive = v),
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        await AuthService().updateManagedUser(
+                          userId: user.id,
+                          name: nameCtrl.text,
+                          email: emailCtrl.text,
+                          phone: phoneCtrl.text,
+                          role: selectedRole,
+                          isActive: isActive,
+                        );
+                        if (!modalCtx.mounted) return;
+                        Navigator.pop(modalCtx);
+                        if (!context.mounted) return;
+                        AppFeedback.showSuccess(
+                          context,
+                          'Data pengguna berhasil diperbarui.',
+                        );
+                      },
+                      child: const Text('Simpan Perubahan'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showAddUserSheet(BuildContext context) {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
@@ -1225,17 +1837,43 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                                   ),
                                 ),
                                 Text(
-                                  u.email,
+                                  '${u.email}${u.isActive ? '' : ' • NONAKTIF'}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.textSecondary,
+                                    color: u.isActive
+                                        ? AppColors.textSecondary
+                                        : AppColors.error,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          IconButton(
+                            tooltip: 'Edit Data Pengguna',
+                            onPressed: () => _showEditUserSheet(context, u),
+                            icon: const Icon(
+                              AppIcons.edit_outlined,
+                              size: 19,
+                              color: AppColors.cyan,
+                            ),
+                          ),
+                          if (!isSelf)
+                            Switch.adaptive(
+                              value: u.isActive,
+                              activeTrackColor: AppColors.green,
+                              onChanged: (val) async {
+                                await authService.toggleUserActive(u.id, val);
+                                if (!context.mounted) return;
+                                AppFeedback.showInfo(
+                                  context,
+                                  val
+                                      ? 'Akun ${u.name} diaktifkan.'
+                                      : 'Akun ${u.name} dinonaktifkan.',
+                                );
+                              },
+                            ),
                           PopupMenuButton<UserRole>(
                             tooltip: 'Ubah Role',
                             onSelected: (newRole) async {

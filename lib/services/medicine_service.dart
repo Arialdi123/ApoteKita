@@ -34,6 +34,58 @@ class InsufficientStockException implements Exception {
   String toString() => message;
 }
 
+/// Pilihan pengurutan katalog obat.
+enum MedicineSortOption {
+  defaultOrder,
+  nameAsc,
+  nameDesc,
+  priceAsc,
+  priceDesc,
+  stockAsc,
+}
+
+extension MedicineSortOptionExtension on MedicineSortOption {
+  String get label {
+    switch (this) {
+      case MedicineSortOption.defaultOrder:
+        return 'Urutan Default';
+      case MedicineSortOption.nameAsc:
+        return 'Nama A – Z';
+      case MedicineSortOption.nameDesc:
+        return 'Nama Z – A';
+      case MedicineSortOption.priceAsc:
+        return 'Harga Termurah';
+      case MedicineSortOption.priceDesc:
+        return 'Harga Termahal';
+      case MedicineSortOption.stockAsc:
+        return 'Stok Paling Sedikit';
+    }
+  }
+}
+
+/// Pilihan filter status stok obat.
+enum StockFilterOption {
+  all,
+  available,
+  lowStock,
+  outOfStock,
+}
+
+extension StockFilterOptionExtension on StockFilterOption {
+  String get label {
+    switch (this) {
+      case StockFilterOption.all:
+        return 'Semua Stok';
+      case StockFilterOption.available:
+        return 'Tersedia (>20)';
+      case StockFilterOption.lowStock:
+        return 'Menipis (1–20)';
+      case StockFilterOption.outOfStock:
+        return 'Habis (0)';
+    }
+  }
+}
+
 /// Service untuk mengakses & mengelola data obat dari Cloud Firestore.
 /// Mendukung CRUD real-time (Admin, Apoteker, Pegawai) dan otomatis sinkron ke Katalog Pengguna.
 class MedicineService extends ChangeNotifier {
@@ -42,6 +94,7 @@ class MedicineService extends ChangeNotifier {
   factory MedicineService() => _instance;
 
   final List<Medicine> _medicines = List<Medicine>.from(dummyMedicines);
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _medicinesSub;
 
   MedicineService._internal() {
     initFirestoreSync();
@@ -69,9 +122,17 @@ class MedicineService extends ChangeNotifier {
 
   static const int lowStockThreshold = 20;
 
-  /// Obat dengan stok menipis (<= 20)
+  /// Obat dengan stok menipis (<= 20, masih ada atau habis)
   List<Medicine> get lowStockMedicines =>
       _medicines.where((m) => m.stock <= lowStockThreshold).toList();
+
+  /// Obat dengan stok kritis (1..20)
+  List<Medicine> get criticalStockMedicines =>
+      _medicines.where((m) => m.stock > 0 && m.stock <= lowStockThreshold).toList();
+
+  /// Obat dengan stok habis (0)
+  List<Medicine> get outOfStockMedicines =>
+      _medicines.where((m) => m.stock <= 0).toList();
 
   void _notifyIfLowStock(Medicine updated, {int? previousStock}) {
     if (updated.stock <= lowStockThreshold &&
@@ -97,9 +158,39 @@ class MedicineService extends ChangeNotifier {
           ..addAll(loaded);
         notifyListeners();
       }
+
+      // Aktifkan listener real-time agar perubahan stok selalu terpantau di semua role
+      _medicinesSub ??= ref.snapshots().listen(
+        (snap) {
+          if (snap.docs.isNotEmpty) {
+            final loaded = snap.docs.map((doc) {
+              final data = doc.data();
+              data['id'] = doc.id;
+              return Medicine.fromMap(data);
+            }).toList();
+            _medicines
+              ..clear()
+              ..addAll(loaded);
+            notifyListeners();
+          }
+        },
+        onError: (e) {
+          debugPrint('MedicineService realtime listener notice: $e');
+        },
+      );
     } catch (e) {
       debugPrint('MedicineService initFirestoreSync notice: $e');
     }
+  }
+
+  @override
+  void dispose() {
+    final sub = _medicinesSub;
+    _medicinesSub = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    super.dispose();
   }
 
   // ─── Get All Medicines ────────────────────────────────────────────────────────
@@ -511,25 +602,76 @@ class MedicineService extends ChangeNotifier {
     return _medicines.where((m) => m.category == category).toList();
   }
 
-  // ─── Search + Filter Combined ─────────────────────────────────────────────────
+  // ─── Search + Filter + Sort Combined ─────────────────────────────────────────
   List<Medicine> searchAndFilter({
     required List<Medicine> source,
     required String query,
     required String category,
+    String? complaint,
+    StockFilterOption stockFilter = StockFilterOption.all,
+    MedicineSortOption sortOption = MedicineSortOption.defaultOrder,
   }) {
-    var result = source;
+    var result = List<Medicine>.from(source);
 
     if (category != MedicineCategory.all) {
       result = result.where((m) => m.category == category).toList();
+    }
+
+    if (complaint != null && complaint.trim().isNotEmpty && complaint != 'Semua') {
+      final c = complaint.trim().toLowerCase();
+      result = result.where((m) {
+        return m.indication.toLowerCase().contains(c) ||
+            m.description.toLowerCase().contains(c) ||
+            m.category.toLowerCase().contains(c) ||
+            m.keywords.any((kw) => kw.toLowerCase().contains(c));
+      }).toList();
+    }
+
+    switch (stockFilter) {
+      case StockFilterOption.available:
+        result = result.where((m) => m.stock > lowStockThreshold).toList();
+        break;
+      case StockFilterOption.lowStock:
+        result = result
+            .where((m) => m.stock > 0 && m.stock <= lowStockThreshold)
+            .toList();
+        break;
+      case StockFilterOption.outOfStock:
+        result = result.where((m) => m.stock <= 0).toList();
+        break;
+      case StockFilterOption.all:
+        break;
     }
 
     if (query.trim().isNotEmpty) {
       final q = query.trim().toLowerCase();
       result = result.where((m) {
         return m.name.toLowerCase().contains(q) ||
+            m.genericName.toLowerCase().contains(q) ||
+            m.indication.toLowerCase().contains(q) ||
             m.keywords.any((kw) => kw.toLowerCase().contains(q)) ||
             m.category.toLowerCase().contains(q);
       }).toList();
+    }
+
+    switch (sortOption) {
+      case MedicineSortOption.nameAsc:
+        result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        break;
+      case MedicineSortOption.nameDesc:
+        result.sort((a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+        break;
+      case MedicineSortOption.priceAsc:
+        result.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case MedicineSortOption.priceDesc:
+        result.sort((a, b) => b.price.compareTo(a.price));
+        break;
+      case MedicineSortOption.stockAsc:
+        result.sort((a, b) => a.stock.compareTo(b.stock));
+        break;
+      case MedicineSortOption.defaultOrder:
+        break;
     }
 
     return result;

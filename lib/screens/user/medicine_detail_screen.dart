@@ -25,6 +25,26 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    MedicineService().addListener(_syncRealtimeStock);
+  }
+
+  @override
+  void dispose() {
+    MedicineService().removeListener(_syncRealtimeStock);
+    super.dispose();
+  }
+
+  void _syncRealtimeStock() {
+    if (!mounted || _medicine == null) return;
+    final latest = MedicineService().getMedicineByIdSync(_medicine!.id);
+    if (latest != null && latest.stock != _medicine!.stock) {
+      setState(() => _medicine = latest);
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_medicine == null && _isLoading) {
@@ -439,22 +459,56 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Kategori badge
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.green.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            med.category,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.green,
+        // Kategori & Status Resep badge
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.green.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.green.withValues(alpha: 0.3)),
+              ),
+              child: Text(
+                med.category,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.green,
+                ),
+              ),
             ),
-          ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: (med.requiresPrescription
+                        ? AppColors.error
+                        : AppColors.cyan)
+                    .withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: (med.requiresPrescription
+                          ? AppColors.error
+                          : AppColors.cyan)
+                      .withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                med.requiresPrescription
+                    ? 'Wajib Resep Dokter'
+                    : 'Obat Bebas / Tanpa Resep',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: med.requiresPrescription
+                      ? AppColors.error
+                      : AppColors.cyan,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
 

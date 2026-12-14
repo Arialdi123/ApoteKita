@@ -494,4 +494,170 @@ class ReceiptPdfService {
     // Di Android / mobile, layoutPdf membuka preview PDF bawaan dengan opsi Save as PDF & Print.
     await Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName);
   }
+
+  /// Menghasilkan byte PDF Laporan & Analitik Admin ApoteKita.
+  static Future<Uint8List> buildAdminReportPdfBytes({
+    required String periodLabel,
+    required int paidRevenue,
+    required int unpaidRevenue,
+    required int totalOrders,
+    required int completedOrders,
+    required int totalCustomers,
+    required int totalStaff,
+    required int lowStockCount,
+    required int outOfStockCount,
+    required int validatedPrescriptions,
+    required int activeConsultations,
+    required List<MapEntry<String, int>> topProducts,
+    required Map<String, int> paymentBreakdown,
+  }) async {
+    final doc = pw.Document(
+      title: 'Laporan Analitik ApoteKita ($periodLabel)',
+      author: 'ApoteKita Admin',
+    );
+
+    final brandGreen = PdfColor.fromHex('#6CE421');
+    final brandCyan = PdfColor.fromHex('#0CA9BA');
+    final darkText = PdfColor.fromHex('#1E293B');
+    final mutedText = PdfColor.fromHex('#64748B');
+    final borderGrey = PdfColor.fromHex('#CBD5E1');
+    final lightBg = PdfColor.fromHex('#F8FAFC');
+
+    final generatedAt = sanitizePdfText(formatIndonesianDateTime(DateTime.now()));
+    final safePeriod = sanitizePdfText(periodLabel);
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (context) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: pw.BoxDecoration(
+              color: lightBg,
+              borderRadius: pw.BorderRadius.circular(10),
+              border: pw.Border.all(color: borderGrey),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'LAPORAN & ANALITIK APOTEKITA',
+                  style: pw.TextStyle(
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                    color: brandCyan,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Periode: $safePeriod | Dicetak: $generatedAt',
+                  style: pw.TextStyle(fontSize: 10, color: mutedText),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Ringkasan Keuangan & Transaksi',
+            style: pw.TextStyle(
+              fontSize: 13,
+              fontWeight: pw.FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          pw.SizedBox(height: 8),
+          _summaryRow('Pendapatan Lunas', formatRupiah(paidRevenue), brandGreen, isBold: true),
+          pw.SizedBox(height: 4),
+          _summaryRow('Menunggu Pembayaran', formatRupiah(unpaidRevenue), darkText),
+          pw.SizedBox(height: 4),
+          _summaryRow('Total Pesanan', '$totalOrders order ($completedOrders selesai)', darkText),
+          pw.SizedBox(height: 4),
+          _summaryRow('Pelanggan / Staf', '$totalCustomers pelanggan, $totalStaff staf', darkText),
+          pw.SizedBox(height: 4),
+          _summaryRow('Stok Menipis / Habis', '$lowStockCount menipis, $outOfStockCount habis', darkText),
+          pw.SizedBox(height: 4),
+          _summaryRow('Aktivitas Apoteker', '$validatedPrescriptions resep divalidasi, $activeConsultations chat', darkText),
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Performa Produk Terlaris',
+            style: pw.TextStyle(
+              fontSize: 13,
+              fontWeight: pw.FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          pw.SizedBox(height: 8),
+          if (topProducts.isEmpty)
+            pw.Text('Belum ada data penjualan produk.', style: pw.TextStyle(fontSize: 10, color: mutedText))
+          else
+            ...topProducts.map(
+              (e) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 4),
+                child: _summaryRow(sanitizePdfText(e.key), '${e.value} terjual', darkText),
+              ),
+            ),
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Distribusi Metode Pembayaran',
+            style: pw.TextStyle(
+              fontSize: 13,
+              fontWeight: pw.FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          pw.SizedBox(height: 8),
+          ...paymentBreakdown.entries.map(
+            (e) => pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 4),
+              child: _summaryRow(sanitizePdfText(e.key), '${e.value} transaksi', darkText),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return doc.save();
+  }
+
+  static Future<void> downloadOrPrintAdminReport({
+    required String periodLabel,
+    required int paidRevenue,
+    required int unpaidRevenue,
+    required int totalOrders,
+    required int completedOrders,
+    required int totalCustomers,
+    required int totalStaff,
+    required int lowStockCount,
+    required int outOfStockCount,
+    required int validatedPrescriptions,
+    required int activeConsultations,
+    required List<MapEntry<String, int>> topProducts,
+    required Map<String, int> paymentBreakdown,
+  }) async {
+    final bytes = await buildAdminReportPdfBytes(
+      periodLabel: periodLabel,
+      paidRevenue: paidRevenue,
+      unpaidRevenue: unpaidRevenue,
+      totalOrders: totalOrders,
+      completedOrders: completedOrders,
+      totalCustomers: totalCustomers,
+      totalStaff: totalStaff,
+      lowStockCount: lowStockCount,
+      outOfStockCount: outOfStockCount,
+      validatedPrescriptions: validatedPrescriptions,
+      activeConsultations: activeConsultations,
+      topProducts: topProducts,
+      paymentBreakdown: paymentBreakdown,
+    );
+    final fileName = 'Laporan_ApoteKita_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    if (kIsWeb) {
+      final shared = await Printing.sharePdf(bytes: bytes, filename: fileName);
+      if (!shared) {
+        await Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName);
+      }
+      return;
+    }
+    await Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName);
+  }
 }

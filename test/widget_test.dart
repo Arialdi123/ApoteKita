@@ -335,7 +335,7 @@ void main() {
       expect(orderService.updatePaymentStatus(order.id, PaymentStatus.paid),
           isTrue);
       expect(orderService.getOrderById(order.id)?.orderStatus,
-          OrderStatus.processing);
+          OrderStatus.needsProcessing);
 
       expect(
         orderService.reportProblem(

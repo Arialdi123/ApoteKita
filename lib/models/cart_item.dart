@@ -10,6 +10,7 @@ class CartItem {
   final String unit;
   final int stock;
   int quantity;
+  bool isSelected;
 
   CartItem({
     required this.medicineId,
@@ -20,6 +21,7 @@ class CartItem {
     required this.unit,
     required this.stock,
     this.quantity = 1,
+    this.isSelected = true,
   });
 
   /// Total harga untuk item ini (harga x quantity)
@@ -50,6 +52,7 @@ class CartItem {
       unit: map['unit'] ?? 'Strip',
       stock: map['stock'] ?? 0,
       quantity: map['quantity'] ?? 1,
+      isSelected: map['isSelected'] != false,
     );
   }
 
@@ -63,6 +66,7 @@ class CartItem {
       'unit': unit,
       'stock': stock,
       'quantity': quantity,
+      'isSelected': isSelected,
     };
   }
 
@@ -75,6 +79,7 @@ class CartItem {
     String? unit,
     int? stock,
     int? quantity,
+    bool? isSelected,
   }) {
     return CartItem(
       medicineId: medicineId ?? this.medicineId,
@@ -85,6 +90,7 @@ class CartItem {
       unit: unit ?? this.unit,
       stock: stock ?? this.stock,
       quantity: quantity ?? this.quantity,
+      isSelected: isSelected ?? this.isSelected,
     );
   }
 }

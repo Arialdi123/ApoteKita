@@ -26,8 +26,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
   List<Medicine> _allMedicines = [];
   List<Medicine> _filteredMedicines = [];
   String _selectedCategory = MedicineCategory.all;
+  String _selectedComplaint = 'Semua';
+  MedicineSortOption _sortOption = MedicineSortOption.defaultOrder;
   bool _isLoading = true;
   bool _isSearchFocused = false;
+
+  static const List<String> _complaints = [
+    'Semua',
+    'Demam',
+    'Flu',
+    'Batuk',
+    'Maag',
+    'Alergi',
+    'Vitamin',
+  ];
 
   @override
   void initState() {
@@ -88,6 +100,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
       source: _allMedicines,
       query: _searchController.text,
       category: _selectedCategory,
+      complaint: _selectedComplaint,
+      sortOption: _sortOption,
     );
     setState(() => _filteredMedicines = result);
   }
@@ -104,6 +118,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
           // ── Category Chips ────────────────────────────────────────────────
           _buildCategoryFilter(),
+
+          // ── Keluhan & Pengurutan ──────────────────────────────────────────
+          _buildComplaintAndSortBar(),
 
           // ── Divider ───────────────────────────────────────────────────────
           const Divider(height: 1, color: AppColors.border),
@@ -228,6 +245,92 @@ class _CatalogScreenState extends State<CatalogScreen> {
             onTap: () => _onCategorySelected(cat),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildComplaintAndSortBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _complaints.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, i) {
+                  final c = _complaints[i];
+                  final selected = _selectedComplaint == c;
+                  return ChoiceChip(
+                    label: Text(
+                      c == 'Semua' ? 'Semua Keluhan' : c,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    selected: selected,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) {
+                      setState(() => _selectedComplaint = c);
+                      _applyFilter();
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<MedicineSortOption>(
+            tooltip: 'Urutkan Obat',
+            initialValue: _sortOption,
+            onSelected: (opt) {
+              setState(() => _sortOption = opt);
+              _applyFilter();
+            },
+            itemBuilder: (context) => MedicineSortOption.values
+                .where((o) => o != MedicineSortOption.stockAsc)
+                .map(
+                  (opt) => PopupMenuItem(
+                    value: opt,
+                    child: Text(opt.label),
+                  ),
+                )
+                .toList(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    AppIcons.sort_rounded,
+                    size: 16,
+                    color: AppColors.cyan,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _sortOption == MedicineSortOption.defaultOrder
+                        ? 'Urutkan'
+                        : _sortOption.label,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

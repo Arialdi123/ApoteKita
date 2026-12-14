@@ -23,6 +23,8 @@ import 'screens/user/medicine_detail_screen.dart';
 import 'screens/user/drug_interaction_screen.dart';
 import 'screens/user/education_screen.dart';
 import 'screens/user/article_detail_screen.dart';
+import 'screens/user/medication_reminder_screen.dart';
+import 'screens/user/chatbot_screen.dart';
 
 // Phase 3 — Pembelian & Pesanan
 import 'screens/user/cart_screen.dart';
@@ -104,6 +106,8 @@ class ApoteKitaApp extends StatelessWidget {
         // Phase 2 — tanpa arguments
         AppRoutes.drugInteraction: (_) => const DrugInteractionScreen(),
         AppRoutes.education: (_) => const EducationScreen(),
+        AppRoutes.medicationReminder: (_) => const MedicationReminderScreen(),
+        AppRoutes.chatbot: (_) => const ChatbotScreen(),
 
         // Phase 3 — tanpa arguments
         AppRoutes.cart: (_) => const CartScreen(),

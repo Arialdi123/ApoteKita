@@ -54,6 +54,8 @@ class PrescriptionRequest {
   bool isOrdered;
   final String? imageUrl;
   final String? imageBase64;
+  int? customTotalPrice;
+  String? prescriptionItemsSummary;
 
   PrescriptionRequest({
     required this.id,
@@ -71,6 +73,8 @@ class PrescriptionRequest {
     this.isOrdered = false,
     this.imageUrl,
     this.imageBase64,
+    this.customTotalPrice,
+    this.prescriptionItemsSummary,
   }) : approvedMedicineIds =
            approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
 
@@ -96,6 +100,10 @@ class PrescriptionRequest {
       if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
       if (imageBase64 != null && imageBase64!.isNotEmpty)
         'imageBase64': imageBase64,
+      if (customTotalPrice != null) 'customTotalPrice': customTotalPrice,
+      if (prescriptionItemsSummary != null &&
+          prescriptionItemsSummary!.isNotEmpty)
+        'prescriptionItemsSummary': prescriptionItemsSummary,
     };
   }
 
@@ -123,6 +131,8 @@ class PrescriptionRequest {
       isOrdered: map['isOrdered'] == true,
       imageUrl: map['imageUrl']?.toString(),
       imageBase64: map['imageBase64']?.toString(),
+      customTotalPrice: (map['customTotalPrice'] as num?)?.toInt(),
+      prescriptionItemsSummary: map['prescriptionItemsSummary']?.toString(),
     );
   }
 }

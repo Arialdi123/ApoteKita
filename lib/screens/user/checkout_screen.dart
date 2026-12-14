@@ -26,6 +26,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _addressController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    final savedAddr = AuthService().currentUser?.address ?? '';
+    if (savedAddr.isNotEmpty) {
+      _addressController.text = savedAddr;
+    }
+  }
+
+  @override
   void dispose() {
     _addressController.dispose();
     super.dispose();
@@ -33,11 +42,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _handleCheckoutTap() async {
     if (_isSubmitting) return;
+    if (AuthService().isGuestMode || !AuthService().isLoggedIn) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Masuk Terlebih Dahulu'),
+          content: const Text(
+            'Untuk melanjutkan checkout dan melacak pesanan, silakan masuk atau daftar akun ApoteKita.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Nanti'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                AuthService().exitGuestMode();
+              },
+              child: const Text('Masuk / Daftar'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final cart = CartService();
-    if (cart.isEmpty) {
+    if (cart.selectedItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Keranjang belanja kosong.'),
+          content: Text('Pilih minimal 1 item di keranjang.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -51,7 +87,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final allergies = AuthService().currentUser?.allergies ?? const [];
     final matches = AllergyChecker.checkCart(
-      cart.items,
+      cart.selectedItems,
       allergies,
       medicineLookup: MedicineService().getMedicineByIdSync,
     );
@@ -116,7 +152,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final subtotal = cart.subtotal;
+    final subtotal = cart.selectedSubtotal;
     final shipping = _selectedPickup.shippingCost;
     final total = subtotal + shipping;
     showModalBottomSheet(
@@ -174,7 +210,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     _buildConfirmRow(
                       'Jumlah Item',
-                      '${cart.totalItemCount} item obat',
+                      '${cart.selectedItemCount} item obat',
                     ),
                     const SizedBox(height: 10),
                     _buildConfirmRow('Pengambilan', _selectedPickup.label),
@@ -240,10 +276,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _processCheckout() async {
     if (_isSubmitting) return;
     final cart = CartService();
-    if (cart.isEmpty) {
+    if (cart.selectedItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Keranjang belanja kosong.'),
+          content: Text('Pilih minimal 1 item di keranjang.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -258,7 +294,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final order = await OrderService().createOrderAtomic(
         userId: userId,
-        items: cart.items,
+        items: cart.selectedItems,
         pickupMethod: _selectedPickup,
         paymentMethod: _selectedPayment,
         deliveryAddress: _selectedPickup == PickupMethod.delivery
@@ -266,7 +302,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             : null,
       );
 
-      cart.clearCart();
+      cart.removeSelectedItems();
 
       if (!mounted) return;
       Navigator.of(
@@ -381,7 +417,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     }
 
-    final subtotal = cart.subtotal;
+    final subtotal = cart.selectedSubtotal;
     final shipping = _selectedPickup.shippingCost;
     final total = subtotal + shipping;
 
@@ -557,24 +593,39 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   _buildPaymentOption(
                     method: PaymentMethod.bankTransfer,
-                    title: 'Transfer Bank',
-                    subtitle: 'BCA (Virtual Account / Transfer)',
+                    title: 'Transfer Bank BCA',
+                    subtitle: 'BCA (Virtual Account / Transfer Manual)',
                     icon: AppIcons.account_balance_rounded,
                   ),
                   const SizedBox(height: 10),
                   _buildPaymentOption(
-                    method: PaymentMethod.eWallet,
-                    title: 'E-Wallet',
-                    subtitle: 'GoPay, OVO, DANA, ShopeePay (QRIS)',
-                    icon: AppIcons.qr_code_scanner_rounded,
+                    method: PaymentMethod.qris,
+                    title: 'QRIS',
+                    subtitle: 'Scan QRIS semua bank & e-wallet',
+                    icon: AppIcons.qr_code_2_rounded,
                   ),
                   const SizedBox(height: 10),
                   _buildPaymentOption(
-                    method: PaymentMethod.payAtPharmacy,
-                    title: 'Bayar di Apotek',
-                    subtitle: 'Bayar tunai / QRIS langsung di kasir apotek',
-                    icon: AppIcons.point_of_sale_rounded,
+                    method: PaymentMethod.dana,
+                    title: 'DANA',
+                    subtitle: 'Pembayaran instan via akun DANA',
+                    icon: AppIcons.account_balance_wallet_rounded,
                   ),
+                  const SizedBox(height: 10),
+                  if (_selectedPickup == PickupMethod.delivery)
+                    _buildPaymentOption(
+                      method: PaymentMethod.cod,
+                      title: 'Bayar di Tempat (COD)',
+                      subtitle: 'Bayar tunai ke kurir saat pesanan tiba',
+                      icon: AppIcons.local_shipping_rounded,
+                    )
+                  else
+                    _buildPaymentOption(
+                      method: PaymentMethod.payAtPharmacy,
+                      title: 'Bayar di Apotek',
+                      subtitle: 'Bayar tunai / QRIS langsung di kasir apotek',
+                      icon: AppIcons.point_of_sale_rounded,
+                    ),
                 ],
               ),
             ),

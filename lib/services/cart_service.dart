@@ -125,13 +125,31 @@ class CartService extends ChangeNotifier {
   /// Daftar item di keranjang (unmodifiable list view)
   List<CartItem> get items => List.unmodifiable(_items);
 
+  /// Daftar item yang dicentang untuk checkout
+  List<CartItem> get selectedItems =>
+      List.unmodifiable(_items.where((i) => i.isSelected));
+
+  /// Apakah semua item di keranjang sedang dipilih
+  bool get allSelected =>
+      _items.isNotEmpty && _items.every((i) => i.isSelected);
+
   /// Jumlah seluruh unit item di keranjang
   int get totalItemCount =>
       _items.fold(0, (totalCount, item) => totalCount + item.quantity);
 
+  /// Jumlah unit item yang dipilih untuk checkout
+  int get selectedItemCount => _items
+      .where((i) => i.isSelected)
+      .fold(0, (totalCount, item) => totalCount + item.quantity);
+
   /// Subtotal harga semua item
   int get subtotal =>
       _items.fold(0, (totalPrice, item) => totalPrice + item.subtotal);
+
+  /// Subtotal harga item yang dipilih untuk checkout
+  int get selectedSubtotal => _items
+      .where((i) => i.isSelected)
+      .fold(0, (totalPrice, item) => totalPrice + item.subtotal);
 
   /// Cek apakah keranjang kosong
   bool get isEmpty => _items.isEmpty;
@@ -237,6 +255,31 @@ class CartService extends ChangeNotifier {
       success: true,
       message: 'Jumlah berhasil diperbarui.',
     );
+  }
+
+  /// Toggle pilihan centang satu item
+  void toggleItemSelection(String medicineId) {
+    final index = _items.indexWhere((item) => item.medicineId == medicineId);
+    if (index == -1) return;
+    _items[index].isSelected = !_items[index].isSelected;
+    notifyListeners();
+    _saveCartToFirestore();
+  }
+
+  /// Pilih atau batalkan pilihan semua item di keranjang
+  void selectAll(bool selected) {
+    for (final item in _items) {
+      item.isSelected = selected;
+    }
+    notifyListeners();
+    _saveCartToFirestore();
+  }
+
+  /// Hapus item yang sudah di-checkout (hanya yang dipilih)
+  void removeSelectedItems() {
+    _items.removeWhere((item) => item.isSelected);
+    notifyListeners();
+    _saveCartToFirestore();
   }
 
   /// Hapus satu item dari keranjang

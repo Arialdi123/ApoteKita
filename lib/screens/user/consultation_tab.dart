@@ -33,7 +33,16 @@ class UserConsultationTab extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           automaticallyImplyLeading: false,
-          actions: const [CartBadgeIcon(), SizedBox(width: 8)],
+          actions: [
+            IconButton(
+              tooltip: 'Asisten Virtual (Chatbot)',
+              icon: const Icon(AppIcons.smart_toy_outlined, color: AppColors.cyan),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.chatbot),
+            ),
+            const CartBadgeIcon(),
+            const SizedBox(width: 8),
+          ],
           bottom: const TabBar(
             labelColor: AppColors.green,
             unselectedLabelColor: AppColors.textSecondary,
@@ -1040,6 +1049,62 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
           ),
           body: Column(
             children: [
+              if (widget.senderRole == 'apoteker')
+                FutureBuilder(
+                  future: AuthService().fetchUserProfile(thread.userId),
+                  builder: (context, snap) {
+                    final patient = snap.data;
+                    final allergies = patient?.allergies ?? const <String>[];
+                    final phone = patient?.phone ?? '';
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: allergies.isNotEmpty
+                            ? AppColors.error.withValues(alpha: 0.08)
+                            : AppColors.cyan.withValues(alpha: 0.08),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: allergies.isNotEmpty
+                                ? AppColors.error.withValues(alpha: 0.3)
+                                : AppColors.border,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            allergies.isNotEmpty
+                                ? AppIcons.warning_amber_rounded
+                                : AppIcons.person_outline_rounded,
+                            size: 18,
+                            color: allergies.isNotEmpty
+                                ? AppColors.error
+                                : AppColors.cyan,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pasien: ${patient?.name ?? thread.userName}'
+                              '${phone.isNotEmpty ? ' • $phone' : ''}\n'
+                              'Alergi Obat: ${allergies.isEmpty ? 'Tidak ada catatan alergi' : allergies.join(', ')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: allergies.isNotEmpty
+                                    ? AppColors.error
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,

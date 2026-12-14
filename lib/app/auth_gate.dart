@@ -45,6 +45,11 @@ class AuthGate extends StatelessWidget {
           return widgetForRole(authService.currentUser!.role);
         }
 
+        // Mode tamu: izinkan akses beranda & katalog tanpa login
+        if (authService.isGuestMode) {
+          return const HomeScreen();
+        }
+
         if (firebaseAvailable) {
           return StreamBuilder<fb_auth.User?>(
             stream: fb_auth.FirebaseAuth.instance.authStateChanges(),

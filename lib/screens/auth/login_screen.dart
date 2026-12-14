@@ -319,7 +319,26 @@ class _LoginScreenState extends State<LoginScreen>
                           ],
                         ),
 
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 12),
+
+                        TextButton.icon(
+                          onPressed: () => AuthService().enterGuestMode(),
+                          icon: const Icon(
+                            AppIcons.storefront_rounded,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                          label: const Text(
+                            'Jelajahi Katalog Tanpa Login (Tamu)',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),

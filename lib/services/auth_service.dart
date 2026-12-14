@@ -12,6 +12,7 @@ import 'interaction_service.dart';
 import 'medicine_service.dart';
 import 'notification_service.dart';
 import 'order_service.dart';
+import 'reminder_service.dart';
 
 /// Hasil operasi autentikasi
 class AuthResult {
@@ -46,8 +47,10 @@ class AuthService extends ChangeNotifier {
       OrderService().setUserSession(userId: null);
       ConsultationService().setUserSession(userId: null);
       NotificationService().setUserSession(null);
+      ReminderService().setUserSession(null);
       return;
     }
+    _isGuestMode = false;
     CartService().setUserAndSync(user.id);
     OrderService().setUserSession(
       userId: user.id,
@@ -59,6 +62,7 @@ class AuthService extends ChangeNotifier {
           user.role == UserRole.apoteker || user.role == UserRole.admin,
     );
     NotificationService().setUserSession(user.id);
+    ReminderService().setUserSession(user.id);
     unawaited(_syncStaffRecipientDoc(user.id, user.role));
 
     if (user.role == UserRole.admin) {
@@ -92,8 +96,20 @@ class AuthService extends ChangeNotifier {
   User? _currentUser;
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
+  bool _isGuestMode = false;
+  bool get isGuestMode => _isGuestMode && _currentUser == null;
   bool _isLoggingOut = false;
   bool get isLoggingOut => _isLoggingOut;
+
+  void enterGuestMode() {
+    _isGuestMode = true;
+    notifyListeners();
+  }
+
+  void exitGuestMode() {
+    _isGuestMode = false;
+    notifyListeners();
+  }
 
   /// Web Client ID dari file google-services.json (client -> oauth_client dengan client_type: 3)
   static const String serverClientId =
@@ -445,6 +461,109 @@ class AuthService extends ChangeNotifier {
     await _upsertLocalAndFirestoreUser(_currentUser!);
   }
 
+  /// Perbarui profil pengguna/apoteker yang sedang login (nama, telepon, alamat, foto)
+  Future<void> updateCurrentUserProfile({
+    required String name,
+    required String phone,
+    String? address,
+    String? photoUrl,
+  }) async {
+    if (_currentUser == null) return;
+    _currentUser = _currentUser!.copyWith(
+      name: name.trim(),
+      phone: phone.trim(),
+      address: address?.trim() ?? _currentUser!.address,
+      photoUrl: photoUrl ?? _currentUser!.photoUrl,
+    );
+    await _upsertLocalAndFirestoreUser(_currentUser!);
+  }
+
+  /// Admin: edit data lengkap pengguna & status aktif
+  Future<bool> updateManagedUser({
+    required String userId,
+    required String name,
+    required String email,
+    required String phone,
+    required UserRole role,
+    required bool isActive,
+  }) async {
+    final idx = _users.indexWhere((u) => u['id'] == userId);
+    if (idx == -1) return false;
+
+    _users[idx]['name'] = name.trim();
+    _users[idx]['email'] = email.trim().toLowerCase();
+    _users[idx]['phone'] = phone.trim();
+    _users[idx]['role'] = role.name;
+    _users[idx]['isActive'] = isActive;
+
+    if (_currentUser?.id == userId) {
+      _currentUser = User.fromMap(_users[idx]);
+      _syncSessionServices(_currentUser);
+    }
+    notifyListeners();
+
+    final ref = _usersRef;
+    if (ref != null) {
+      try {
+        await ref.doc(userId).set({
+          'name': name.trim(),
+          'email': email.trim().toLowerCase(),
+          'phone': phone.trim(),
+          'role': role.name,
+          'isActive': isActive,
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Failed to update managed user in Firestore: $e');
+      }
+    }
+    unawaited(_syncStaffRecipientDoc(userId, role));
+    return true;
+  }
+
+  /// Admin: aktifkan / nonaktifkan akun pengguna
+  Future<bool> toggleUserActive(String userId, bool isActive) async {
+    if (_currentUser?.id == userId) return false;
+    final idx = _users.indexWhere((u) => u['id'] == userId);
+    if (idx == -1) return false;
+
+    _users[idx]['isActive'] = isActive;
+    notifyListeners();
+
+    final ref = _usersRef;
+    if (ref != null) {
+      try {
+        await ref.doc(userId).set({'isActive': isActive}, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Failed to toggle user active in Firestore: $e');
+      }
+    }
+    return true;
+  }
+
+  /// Ambil profil pengguna berdasarkan userId (untuk Apoteker saat konsultasi)
+  User? getUserByIdSync(String userId) {
+    final map = _findLocalUserMapByIdOrEmail(id: userId);
+    return map != null ? User.fromMap(map) : null;
+  }
+
+  Future<User?> fetchUserProfile(String userId) async {
+    final local = getUserByIdSync(userId);
+    final ref = _usersRef;
+    if (ref != null && userId.isNotEmpty) {
+      try {
+        final doc = await ref.doc(userId).get();
+        if (doc.exists && doc.data() != null) {
+          final data = doc.data()!;
+          data['id'] = doc.id;
+          return User.fromMap(data);
+        }
+      } catch (e) {
+        debugPrint('fetchUserProfile notice: $e');
+      }
+    }
+    return local;
+  }
+
   // ─── Login Email & Password ───────────────────────────────────────────────
   Future<AuthResult> login({
     required String email,
@@ -465,6 +584,12 @@ class AuthService extends ChangeNotifier {
     );
 
     if (localMap.isNotEmpty) {
+      if (localMap['isActive'] == false) {
+        return const AuthResult(
+          success: false,
+          message: 'Akun ini telah dinonaktifkan oleh Admin.',
+        );
+      }
       // Pastikan sesi Firebase lama (misal Google) di-signOut bila berbeda akun
       try {
         final fbCurrent = _firebaseAuth?.currentUser;
@@ -1067,10 +1192,12 @@ class AuthService extends ChangeNotifier {
         await _firebaseAuth?.signOut().timeout(const Duration(seconds: 3));
       } catch (_) {}
       _currentUser = null;
+      _isGuestMode = false;
       await CartService().setUserAndSync(null);
       await OrderService().setUserSession(userId: null);
       await ConsultationService().setUserSession(userId: null);
       await NotificationService().setUserSession(null);
+      await ReminderService().setUserSession(null);
     } finally {
       _isLoggingOut = false;
       notifyListeners();
