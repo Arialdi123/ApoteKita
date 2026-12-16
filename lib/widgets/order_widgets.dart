@@ -65,7 +65,10 @@ class CartBadgeIcon extends StatelessWidget {
               tooltip: 'Keranjang Belanja',
               onPressed:
                   onTap ??
-                  () => Navigator.of(context).pushNamed(AppRoutes.cart),
+                  () {
+                    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+                    Navigator.of(context).pushNamed(AppRoutes.cart);
+                  },
             ),
             if (count > 0)
               Positioned(

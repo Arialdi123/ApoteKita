@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/auth_widgets.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -48,17 +49,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   // ─── Submit ───────────────────────────────────────────────────────────────
   Future<void> _handleSend() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
-    await _authService.forgotPassword(email: _emailController.text.trim());
+    final result = await _authService.forgotPassword(
+      email: _emailController.text.trim(),
+    );
 
     if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _emailSent = true;
-    });
+    if (result.success) {
+      setState(() {
+        _isLoading = false;
+        _emailSent = true;
+      });
+    } else {
+      setState(() => _isLoading = false);
+      AppFeedback.showError(
+        context,
+        result.message ?? 'Gagal mengirim instruksi reset password.',
+      );
+    }
   }
 
   String? _validateEmail(String? val) {
@@ -84,13 +96,36 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         ),
       ),
       body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnim,
-          child: SlideTransition(
-            position: _slideAnim,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: _emailSent ? _buildSuccessState() : _buildFormState(),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            child: SlideTransition(
+              position: _slideAnim,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (constraints.maxHeight - 32).clamp(
+                          0.0,
+                          double.infinity,
+                        ),
+                      ),
+                      child: _emailSent
+                          ? _buildSuccessState()
+                          : _buildFormState(),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
