@@ -17,7 +17,9 @@ import 'package:apotek_kita/screens/admin/admin_content_tab.dart';
 import 'package:apotek_kita/screens/admin/admin_dashboard_screen.dart';
 import 'package:apotek_kita/screens/apoteker/apoteker_dashboard_screen.dart';
 import 'package:apotek_kita/screens/auth/app_intro_screen.dart';
+import 'package:apotek_kita/screens/auth/forgot_password_screen.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
+import 'package:apotek_kita/screens/auth/register_screen.dart';
 import 'package:apotek_kita/screens/notifications/notifications_screen.dart';
 import 'package:apotek_kita/screens/pegawai/pegawai_dashboard_screen.dart';
 import 'package:apotek_kita/screens/user/cart_screen.dart';
@@ -144,6 +146,13 @@ void main() {
         password: 'oldpassword',
       );
       expect(reg.success, isTrue);
+      expect(auth.isLoggedIn, isFalse);
+
+      final loginAfterReg = await auth.login(
+        email: email,
+        password: 'oldpassword',
+      );
+      expect(loginAfterReg.success, isTrue);
 
       await auth.updateCurrentUserAllergies(['Sulfa', 'Aspirin']);
       expect(auth.currentUser?.allergies, ['Sulfa', 'Aspirin']);
@@ -462,6 +471,10 @@ void main() {
           ),
         );
         expect(regB!.success, isTrue);
+        expect(auth.isLoggedIn, isFalse);
+        await tester.runAsync(
+          () => auth.login(email: userBEmail, password: 'password123'),
+        );
         expect(orderService.userOrders.any((o) => o.id == orderA.id), isFalse);
 
         await tester.pumpWidget(
@@ -1624,6 +1637,12 @@ void main() {
           password: 'password123',
         );
         expect(reg.success, isTrue);
+        expect(auth.isLoggedIn, isFalse);
+        final loginRes = await auth.login(
+          email: 'uji_active_guard@apotekkita.com',
+          password: 'password123',
+        );
+        expect(loginRes.success, isTrue);
         final userId = reg.user!.id;
 
         await auth.updateCurrentUserProfile(
@@ -1855,6 +1874,31 @@ void main() {
         expect(cart.getItemQuantity('med-001'), 5);
         expect(find.byType(CheckoutScreen), findsOneWidget);
 
+        // Buka Detail Obat lagi, tambah ke keranjang lalu tap Lihat -> SnackBar hilang di CartScreen
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: MedicineDetailScreen(medicineId: med.id),
+            routes: {AppRoutes.cart: (_) => const CartScreen()},
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('+ Keranjang'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('qty_confirm_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Lihat'), findsOneWidget);
+
+        await tester.tap(find.text('Lihat'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CartScreen), findsOneWidget);
+        expect(
+          find.textContaining('Berhasil menambahkan'),
+          findsNothing,
+        );
+
         await tester.runAsync(() async {
           cart.clearCart();
           await auth.logout();
@@ -1924,6 +1968,44 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('ApoteKita  •  v1.0.0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ForgotPasswordScreen and RegisterScreen handle narrow 360x640 and keyboard inset without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+    });
+
+    // Simulasi keyboard terbuka di Lupa Password + pesan error validasi
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(
+          size: Size(360, 640),
+          viewInsets: EdgeInsets.only(bottom: 260),
+        ),
+        child: MaterialApp(home: ForgotPasswordScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Kirim'));
+    await tester.tap(find.text('Kirim'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email tidak boleh kosong.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Simulasi viewport sempit pada Daftar Akun
+    await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daftar di ApoteKita'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

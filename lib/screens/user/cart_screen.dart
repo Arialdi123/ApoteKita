@@ -10,8 +10,22 @@ import '../../utils/allergy_checker.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman Keranjang Belanja
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
