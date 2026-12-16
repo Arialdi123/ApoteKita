@@ -286,8 +286,9 @@ class _LoginScreenState extends State<LoginScreen>
                         const SizedBox(height: 28),
 
                         // ── Link Register ───────────────────────────────────
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             const Text(
                               'Belum punya akun? ',
@@ -332,6 +333,23 @@ class _LoginScreenState extends State<LoginScreen>
                             'Jelajahi Katalog Tanpa Login (Tamu)',
                             style: TextStyle(
                               color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+
+                        TextButton.icon(
+                          onPressed: () => AuthService().reopenIntro(),
+                          icon: const Icon(
+                            AppIcons.info_outline_rounded,
+                            size: 17,
+                            color: AppColors.cyan,
+                          ),
+                          label: const Text(
+                            'Lihat Pengenalan & Cara Kerja Aplikasi',
+                            style: TextStyle(
+                              color: AppColors.cyan,
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),

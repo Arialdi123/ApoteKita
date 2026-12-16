@@ -6,6 +6,7 @@ import 'app/routes.dart';
 import 'app/auth_gate.dart';
 
 // Phase 1 — Authentication
+import 'screens/auth/app_intro_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
@@ -94,6 +95,7 @@ class ApoteKitaApp extends StatelessWidget {
       home: const AuthGate(),
       routes: {
         // Auth
+        AppRoutes.intro: (_) => const AppIntroScreen(),
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.register: (_) => const RegisterScreen(),
         AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),

@@ -98,10 +98,25 @@ class AuthService extends ChangeNotifier {
   bool get isLoggedIn => _currentUser != null;
   bool _isGuestMode = false;
   bool get isGuestMode => _isGuestMode && _currentUser == null;
+  bool _hasCompletedIntro = false;
+  bool get hasCompletedIntro => _hasCompletedIntro;
   bool _isLoggingOut = false;
   bool get isLoggingOut => _isLoggingOut;
 
+  void completeIntro() {
+    if (_hasCompletedIntro) return;
+    _hasCompletedIntro = true;
+    notifyListeners();
+  }
+
+  void reopenIntro() {
+    if (!_hasCompletedIntro) return;
+    _hasCompletedIntro = false;
+    notifyListeners();
+  }
+
   void enterGuestMode() {
+    _hasCompletedIntro = true;
     _isGuestMode = true;
     notifyListeners();
   }

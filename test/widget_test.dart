@@ -16,6 +16,7 @@ import 'package:apotek_kita/app/routes.dart';
 import 'package:apotek_kita/screens/admin/admin_content_tab.dart';
 import 'package:apotek_kita/screens/admin/admin_dashboard_screen.dart';
 import 'package:apotek_kita/screens/apoteker/apoteker_dashboard_screen.dart';
+import 'package:apotek_kita/screens/auth/app_intro_screen.dart';
 import 'package:apotek_kita/screens/auth/login_screen.dart';
 import 'package:apotek_kita/screens/notifications/notifications_screen.dart';
 import 'package:apotek_kita/screens/pegawai/pegawai_dashboard_screen.dart';
@@ -42,10 +43,28 @@ import 'package:apotek_kita/widgets/order_widgets.dart';
 import 'package:apotek_kita/widgets/prescription_image_preview.dart';
 
 void main() {
-  testWidgets('ApoteKitaApp renders LoginScreen when logged out',
+  testWidgets(
+      'ApoteKitaApp renders AppIntroScreen first and enters LoginScreen after LANJUTKAN',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    AuthService().reopenIntro();
     await AuthService().logout();
     await tester.pumpWidget(const ApoteKitaApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppIntroScreen), findsOneWidget);
+    expect(find.text('Hai! Aku ApoteKita!'), findsOneWidget);
+    expect(find.text('Apa itu ApoteKita?'), findsOneWidget);
+    expect(find.text('Cara Kerja Aplikasi'), findsOneWidget);
+    expect(find.text('LANJUTKAN'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('intro_continue_button')));
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginScreen), findsOneWidget);
