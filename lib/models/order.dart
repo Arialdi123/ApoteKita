@@ -39,9 +39,9 @@ extension PickupMethodExtension on PickupMethod {
   IconData get icon {
     switch (this) {
       case PickupMethod.pickup:
-        return Icons.storefront_rounded;
+        return AppIcons.storefront_rounded;
       case PickupMethod.delivery:
-        return Icons.local_shipping_rounded;
+        return AppIcons.local_shipping_rounded;
     }
   }
 }
@@ -49,7 +49,10 @@ extension PickupMethodExtension on PickupMethod {
 /// Metode pembayaran
 enum PaymentMethod {
   bankTransfer, // Transfer Bank (BCA)
-  eWallet, // E-Wallet (GoPay / QRIS)
+  qris, // QRIS
+  dana, // DANA
+  eWallet, // E-Wallet (Legacy / GoPay / OVO)
+  cod, // Bayar di Tempat (COD)
   payAtPharmacy, // Bayar di Apotek (Tunai/Kasir)
 }
 
@@ -57,9 +60,15 @@ extension PaymentMethodExtension on PaymentMethod {
   String get label {
     switch (this) {
       case PaymentMethod.bankTransfer:
-        return 'Transfer Bank';
+        return 'Transfer Bank BCA';
+      case PaymentMethod.qris:
+        return 'QRIS';
+      case PaymentMethod.dana:
+        return 'DANA';
       case PaymentMethod.eWallet:
         return 'E-Wallet';
+      case PaymentMethod.cod:
+        return 'Bayar di Tempat (COD)';
       case PaymentMethod.payAtPharmacy:
         return 'Bayar di Apotek';
     }
@@ -68,9 +77,15 @@ extension PaymentMethodExtension on PaymentMethod {
   String get subtitle {
     switch (this) {
       case PaymentMethod.bankTransfer:
-        return 'BCA (Virtual Account / Transfer)';
+        return 'BCA (Virtual Account / Transfer Manual)';
+      case PaymentMethod.qris:
+        return 'Scan QRIS semua bank & e-wallet';
+      case PaymentMethod.dana:
+        return 'Pembayaran instan via akun DANA';
       case PaymentMethod.eWallet:
         return 'GoPay, OVO, DANA, ShopeePay';
+      case PaymentMethod.cod:
+        return 'Bayar tunai ke kurir saat pesanan tiba';
       case PaymentMethod.payAtPharmacy:
         return 'Bayar tunai atau QRIS saat ambil pesanan';
     }
@@ -79,21 +94,22 @@ extension PaymentMethodExtension on PaymentMethod {
   IconData get icon {
     switch (this) {
       case PaymentMethod.bankTransfer:
-        return Icons.account_balance_rounded;
+        return AppIcons.account_balance_rounded;
+      case PaymentMethod.qris:
+        return AppIcons.qr_code_2_rounded;
+      case PaymentMethod.dana:
       case PaymentMethod.eWallet:
-        return Icons.account_balance_wallet_rounded;
+        return AppIcons.account_balance_wallet_rounded;
+      case PaymentMethod.cod:
+        return AppIcons.local_shipping_rounded;
       case PaymentMethod.payAtPharmacy:
-        return Icons.point_of_sale_rounded;
+        return AppIcons.point_of_sale_rounded;
     }
   }
 }
 
 /// Status pembayaran
-enum PaymentStatus {
-  pending,
-  paid,
-  failed,
-}
+enum PaymentStatus { pending, paid, failed }
 
 extension PaymentStatusExtension on PaymentStatus {
   String get label {
@@ -110,7 +126,7 @@ extension PaymentStatusExtension on PaymentStatus {
   Color get color {
     switch (this) {
       case PaymentStatus.pending:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case PaymentStatus.paid:
         return AppColors.green;
       case PaymentStatus.failed:
@@ -121,12 +137,15 @@ extension PaymentStatusExtension on PaymentStatus {
 
 /// Status pesanan
 enum OrderStatus {
-  pending, // Menunggu pembayaran / konfirmasi
-  processing, // Diproses oleh apotek
+  pending, // Menunggu pembayaran
+  waitingConfirmation, // Menunggu konfirmasi bukti bayar
+  needsProcessing, // Perlu diproses oleh apotek
+  processing, // Sedang diproses oleh apotek
   ready, // Siap diambil (khusus pickup)
   shipping, // Sedang dikirim (khusus delivery)
   completed, // Pesanan selesai
   cancelled, // Pesanan dibatalkan
+  reported, // Pesanan dilaporkan bermasalah
 }
 
 extension OrderStatusExtension on OrderStatus {
@@ -134,8 +153,12 @@ extension OrderStatusExtension on OrderStatus {
     switch (this) {
       case OrderStatus.pending:
         return 'Menunggu Pembayaran';
+      case OrderStatus.waitingConfirmation:
+        return 'Menunggu Konfirmasi';
+      case OrderStatus.needsProcessing:
+        return 'Perlu Diproses';
       case OrderStatus.processing:
-        return 'Diproses';
+        return 'Sedang Diproses';
       case OrderStatus.ready:
         return 'Siap Diambil';
       case OrderStatus.shipping:
@@ -144,22 +167,27 @@ extension OrderStatusExtension on OrderStatus {
         return 'Selesai';
       case OrderStatus.cancelled:
         return 'Dibatalkan';
+      case OrderStatus.reported:
+        return 'Dilaporkan';
     }
   }
 
   Color get color {
     switch (this) {
       case OrderStatus.pending:
-        return const Color(0xFFFF9800);
+      case OrderStatus.waitingConfirmation:
+        return AppColors.warning;
+      case OrderStatus.needsProcessing:
       case OrderStatus.processing:
         return AppColors.cyan;
       case OrderStatus.ready:
-        return const Color(0xFF7B61FF);
+        return AppColors.green;
       case OrderStatus.shipping:
-        return const Color(0xFF2196F3);
+        return AppColors.cyan;
       case OrderStatus.completed:
         return AppColors.green;
       case OrderStatus.cancelled:
+      case OrderStatus.reported:
         return AppColors.error;
     }
   }
@@ -167,17 +195,23 @@ extension OrderStatusExtension on OrderStatus {
   IconData get icon {
     switch (this) {
       case OrderStatus.pending:
-        return Icons.pending_actions_rounded;
+        return AppIcons.pending_actions_rounded;
+      case OrderStatus.waitingConfirmation:
+        return AppIcons.hourglass_top_rounded;
+      case OrderStatus.needsProcessing:
+        return AppIcons.inventory_2_rounded;
       case OrderStatus.processing:
-        return Icons.autorenew_rounded;
+        return AppIcons.autorenew_rounded;
       case OrderStatus.ready:
-        return Icons.store_mall_directory_rounded;
+        return AppIcons.store_mall_directory_rounded;
       case OrderStatus.shipping:
-        return Icons.local_shipping_rounded;
+        return AppIcons.local_shipping_rounded;
       case OrderStatus.completed:
-        return Icons.check_circle_rounded;
+        return AppIcons.check_circle_rounded;
       case OrderStatus.cancelled:
-        return Icons.cancel_rounded;
+        return AppIcons.cancel_rounded;
+      case OrderStatus.reported:
+        return AppIcons.report_problem_rounded;
     }
   }
 }
@@ -232,6 +266,9 @@ class Order {
   OrderStatus orderStatus;
   final DateTime createdAt;
   OrderProblemReport? problemReport;
+  String? paymentProofBase64;
+  String? paymentProofNote;
+  DateTime? paymentProofUploadedAt;
 
   Order({
     required this.id,
@@ -247,6 +284,9 @@ class Order {
     this.orderStatus = OrderStatus.pending,
     required this.createdAt,
     this.problemReport,
+    this.paymentProofBase64,
+    this.paymentProofNote,
+    this.paymentProofUploadedAt,
   });
 
   /// Total jumlah item obat
@@ -267,6 +307,10 @@ class Order {
       'orderStatus': orderStatus.name,
       'createdAt': createdAt.toIso8601String(),
       'problemReport': problemReport?.toMap(),
+      if (paymentProofBase64 != null) 'paymentProofBase64': paymentProofBase64,
+      if (paymentProofNote != null) 'paymentProofNote': paymentProofNote,
+      if (paymentProofUploadedAt != null)
+        'paymentProofUploadedAt': paymentProofUploadedAt!.toIso8601String(),
     };
   }
 
@@ -274,7 +318,8 @@ class Order {
     return Order(
       id: map['id'] ?? '',
       userId: map['userId'] ?? '',
-      items: (map['items'] as List<dynamic>?)
+      items:
+          (map['items'] as List<dynamic>?)
               ?.map((item) => CartItem.fromMap(Map<String, dynamic>.from(item)))
               .toList() ??
           [],
@@ -303,7 +348,13 @@ class Order {
           : DateTime.now(),
       problemReport: map['problemReport'] != null
           ? OrderProblemReport.fromMap(
-              Map<String, dynamic>.from(map['problemReport']))
+              Map<String, dynamic>.from(map['problemReport']),
+            )
+          : null,
+      paymentProofBase64: map['paymentProofBase64']?.toString(),
+      paymentProofNote: map['paymentProofNote']?.toString(),
+      paymentProofUploadedAt: map['paymentProofUploadedAt'] != null
+          ? DateTime.tryParse(map['paymentProofUploadedAt'].toString())
           : null,
     );
   }
@@ -322,6 +373,9 @@ class Order {
     OrderStatus? orderStatus,
     DateTime? createdAt,
     OrderProblemReport? problemReport,
+    String? paymentProofBase64,
+    String? paymentProofNote,
+    DateTime? paymentProofUploadedAt,
   }) {
     return Order(
       id: id ?? this.id,
@@ -337,6 +391,10 @@ class Order {
       orderStatus: orderStatus ?? this.orderStatus,
       createdAt: createdAt ?? this.createdAt,
       problemReport: problemReport ?? this.problemReport,
+      paymentProofBase64: paymentProofBase64 ?? this.paymentProofBase64,
+      paymentProofNote: paymentProofNote ?? this.paymentProofNote,
+      paymentProofUploadedAt:
+          paymentProofUploadedAt ?? this.paymentProofUploadedAt,
     );
   }
 }

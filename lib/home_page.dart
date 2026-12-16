@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'app/theme.dart';
+import 'app/routes.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -6,7 +8,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
@@ -19,7 +21,7 @@ class HomePage extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF6CE421),
+                  color: AppColors.brandGreen,
                 ),
               ),
               TextSpan(
@@ -27,7 +29,7 @@ class HomePage extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0CA9BA),
+                  color: AppColors.cyan,
                 ),
               ),
             ],
@@ -35,8 +37,12 @@ class HomePage extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.notifications_outlined, color: Colors.black87),
-            onPressed: () {},
+            icon: const Icon(
+              AppIcons.notifications_outlined,
+              color: Colors.black87,
+            ),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.notifications),
           ),
         ],
       ),
@@ -49,18 +55,21 @@ class HomePage extends StatelessWidget {
             TextField(
               decoration: InputDecoration(
                 hintText: 'Cari obat, suplemen, atau produk kesehatan...',
-                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF0CA9BA)),
+                hintStyle: const TextStyle(
+                  color: AppColors.textHint,
+                  fontSize: 14,
+                ),
+                prefixIcon: const Icon(AppIcons.search, color: AppColors.cyan),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(AppRadii.control),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(AppRadii.control),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
               ),
             ),
@@ -71,7 +80,7 @@ class HomePage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981),
+                color: AppColors.green,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Column(
@@ -80,7 +89,7 @@ class HomePage extends StatelessWidget {
                   Text(
                     'Solusi Kesehatan Anda',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -89,7 +98,7 @@ class HomePage extends StatelessWidget {
                   Text(
                     'Pesan obat dan konsultasi kesehatan langsung dari genggaman.',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: AppColors.textSecondary,
                       fontSize: 13,
                     ),
                   ),
@@ -111,10 +120,26 @@ class HomePage extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildCategoryItem(Icons.local_pharmacy, 'Resep Obat', const Color(0xFF6CE421)),
-                _buildCategoryItem(Icons.medical_services, 'Obat Bebas', const Color(0xFF0CA9BA)),
-                _buildCategoryItem(Icons.health_and_safety, 'Suplemen', const Color(0xFF6CE421)),
-                _buildCategoryItem(Icons.support_agent, 'Konsultasi', const Color(0xFF0CA9BA)),
+                _buildCategoryItem(
+                  AppIcons.local_pharmacy,
+                  'Resep Obat',
+                  AppColors.green,
+                ),
+                _buildCategoryItem(
+                  AppIcons.medical_services,
+                  'Obat Bebas',
+                  AppColors.cyan,
+                ),
+                _buildCategoryItem(
+                  AppIcons.health_and_safety,
+                  'Suplemen',
+                  AppColors.green,
+                ),
+                _buildCategoryItem(
+                  AppIcons.support_agent,
+                  'Konsultasi',
+                  AppColors.cyan,
+                ),
               ],
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../models/medicine.dart';
 import '../../data/interaction_data.dart';
+import '../../services/interaction_service.dart';
 import '../../services/medicine_service.dart';
 import '../../widgets/catalog_widgets.dart';
 import '../../widgets/app_widgets.dart';
@@ -62,7 +63,10 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
     setState(() => _isChecking = true);
     await Future.delayed(const Duration(milliseconds: 800));
 
-    final result = findInteraction(_medicine1!.id, _medicine2!.id);
+    final result = InteractionService().findInteraction(
+      _medicine1!.id,
+      _medicine2!.id,
+    );
     if (!mounted) return;
     setState(() {
       _interactionResult = result;
@@ -108,7 +112,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          icon: const Icon(AppIcons.arrow_back_ios_new, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
@@ -119,7 +123,8 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
       body: SafeArea(
         child: _isLoading
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.green))
+                child: CircularProgressIndicator(color: AppColors.green),
+              )
             : SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                 child: Column(
@@ -158,7 +163,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.compare_arrows_rounded,
+                          AppIcons.compare_arrows_rounded,
                           color: Colors.white,
                           size: 22,
                         ),
@@ -212,7 +217,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
       ),
       child: const Row(
         children: [
-          Icon(Icons.science_outlined, color: AppColors.cyan, size: 28),
+          Icon(AppIcons.science_outlined, color: AppColors.cyan, size: 28),
           SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -279,11 +284,9 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
               ),
               child: Icon(
                 medicine != null
-                    ? Icons.medication_rounded
-                    : Icons.add_circle_outline_rounded,
-                color: medicine != null
-                    ? AppColors.cyan
-                    : AppColors.textHint,
+                    ? AppIcons.medication_rounded
+                    : AppIcons.add_circle_outline_rounded,
+                color: medicine != null ? AppColors.cyan : AppColors.textHint,
                 size: 24,
               ),
             ),
@@ -322,7 +325,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
               ),
             ),
             Icon(
-              Icons.keyboard_arrow_down_rounded,
+              AppIcons.keyboard_arrow_down_rounded,
               color: AppColors.textSecondary,
               size: 20,
             ),
@@ -371,18 +374,22 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
     switch (level) {
       case InteractionLevel.none:
         color = AppColors.green;
-        icon = Icons.check_circle_rounded;
+        icon = AppIcons.check_circle_rounded;
         statusLabel = isNotInDatabase
             ? 'Tidak Ada Data Interaksi'
             : 'Tidak Ada Interaksi Signifikan';
       case InteractionLevel.caution:
         color = AppColors.amber;
-        icon = Icons.warning_rounded;
-        statusLabel = 'Perlu Perhatian';
+        icon = AppIcons.warning_rounded;
+        statusLabel = 'Interaksi Ringan (Perlu Perhatian)';
       case InteractionLevel.moderate:
+        color = AppColors.orange;
+        icon = AppIcons.warning_amber_rounded;
+        statusLabel = 'Interaksi Sedang';
+      case InteractionLevel.severe:
         color = AppColors.error;
-        icon = Icons.dangerous_rounded;
-        statusLabel = 'Potensi Interaksi Berbahaya';
+        icon = AppIcons.dangerous_rounded;
+        statusLabel = 'Interaksi Berat';
     }
 
     return Container(
@@ -465,7 +472,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
                           color: color.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.add, size: 14, color: color),
+                        child: Icon(AppIcons.add, size: 14, color: color),
                       ),
                       Expanded(
                         child: Text(
@@ -511,14 +518,16 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(10),
-                    border:
-                        Border.all(color: color.withValues(alpha: 0.2)),
+                    border: Border.all(color: color.withValues(alpha: 0.2)),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.lightbulb_outline_rounded,
-                          color: color, size: 16),
+                      Icon(
+                        AppIcons.lightbulb_outline_rounded,
+                        color: color,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
@@ -553,11 +562,9 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
                 // Reset button
                 TextButton.icon(
                   onPressed: _reset,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  icon: const Icon(AppIcons.refresh_rounded, size: 16),
                   label: const Text('Cek Ulang'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.cyan,
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.cyan),
                 ),
               ],
             ),
@@ -578,7 +585,7 @@ class _DrugInteractionScreenState extends State<DrugInteractionScreen> {
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 16, color: AppColors.textHint),
+          Icon(AppIcons.info_outline, size: 16, color: AppColors.textHint),
           SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -601,10 +608,7 @@ class _MedicinePickerSheet extends StatefulWidget {
   final List<Medicine> medicines;
   final Medicine? excluded;
 
-  const _MedicinePickerSheet({
-    required this.medicines,
-    this.excluded,
-  });
+  const _MedicinePickerSheet({required this.medicines, this.excluded});
 
   @override
   State<_MedicinePickerSheet> createState() => _MedicinePickerSheetState();
@@ -634,10 +638,12 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
     setState(() {
       _filtered = widget.medicines
           .where((m) => m.id != widget.excluded?.id)
-          .where((m) =>
-              q.isEmpty ||
-              m.name.toLowerCase().contains(q) ||
-              m.category.toLowerCase().contains(q))
+          .where(
+            (m) =>
+                q.isEmpty ||
+                m.name.toLowerCase().contains(q) ||
+                m.category.toLowerCase().contains(q),
+          )
           .toList();
     });
   }
@@ -687,8 +693,10 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Cari obat...',
-                prefixIcon:
-                    const Icon(Icons.search_rounded, color: AppColors.cyan),
+                prefixIcon: const Icon(
+                  AppIcons.search_rounded,
+                  color: AppColors.cyan,
+                ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -700,8 +708,10 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.cyan, width: 1.5),
+                  borderSide: const BorderSide(
+                    color: AppColors.cyan,
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -713,13 +723,15 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
           Expanded(
             child: _filtered.isEmpty
                 ? const EmptyStateWidget(
-                    icon: Icons.search_off_rounded,
+                    icon: AppIcons.search_off_rounded,
                     title: 'Obat tidak ditemukan',
                     subtitle: 'Coba kata kunci lain',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     itemCount: _filtered.length,
                     separatorBuilder: (_, _) =>
                         const Divider(height: 1, color: AppColors.border),
@@ -729,12 +741,14 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color:
-                                AppColors.green.withValues(alpha: 0.1),
+                            color: AppColors.green.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.medication_rounded,
-                              color: AppColors.green, size: 20),
+                          child: const Icon(
+                            AppIcons.medication_rounded,
+                            color: AppColors.green,
+                            size: 20,
+                          ),
                         ),
                         title: Text(
                           med.name,
@@ -752,7 +766,7 @@ class _MedicinePickerSheetState extends State<_MedicinePickerSheet> {
                           ),
                         ),
                         trailing: const Icon(
-                          Icons.arrow_forward_ios,
+                          AppIcons.arrow_forward_ios,
                           size: 12,
                           color: AppColors.textHint,
                         ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../app/routes.dart';
 import '../app/theme.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
@@ -13,8 +14,9 @@ class AppFeedback {
     _showSnackBar(
       context,
       message: message,
-      icon: Icons.check_circle_rounded,
-      backgroundColor: const Color(0xFF2E7D32),
+      icon: AppIcons.check_circle_rounded,
+      backgroundColor: AppColors.success,
+      foregroundColor: AppColors.textPrimary,
     );
   }
 
@@ -22,7 +24,7 @@ class AppFeedback {
     _showSnackBar(
       context,
       message: message,
-      icon: Icons.error_outline_rounded,
+      icon: AppIcons.error_outline_rounded,
       backgroundColor: AppColors.error,
     );
   }
@@ -31,8 +33,9 @@ class AppFeedback {
     _showSnackBar(
       context,
       message: message,
-      icon: Icons.info_outline_rounded,
+      icon: AppIcons.info_outline_rounded,
       backgroundColor: AppColors.cyan,
+      foregroundColor: AppColors.textPrimary,
     );
   }
 
@@ -41,6 +44,7 @@ class AppFeedback {
     required String message,
     required IconData icon,
     required Color backgroundColor,
+    Color foregroundColor = Colors.white,
   }) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -50,13 +54,13 @@ class AppFeedback {
       SnackBar(
         content: Row(
           children: [
-            Icon(icon, color: Colors.white, size: 22),
+            Icon(icon, color: foregroundColor, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: foregroundColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   height: 1.3,
@@ -127,8 +131,12 @@ class AuthLoadingOverlay extends StatelessWidget {
                         height: 48,
                         child: CircularProgressIndicator(
                           strokeWidth: 3.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.green),
-                          backgroundColor: AppColors.cyan.withValues(alpha: 0.15),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.green,
+                          ),
+                          backgroundColor: AppColors.cyan.withValues(
+                            alpha: 0.15,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -183,7 +191,7 @@ class GoogleSignInButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFDADCE0), width: 1.2),
+          side: const BorderSide(color: AppColors.border, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -239,7 +247,7 @@ class PhoneSignInButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFDADCE0), width: 1.2),
+          side: const BorderSide(color: AppColors.border, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -249,14 +257,18 @@ class PhoneSignInButton extends StatelessWidget {
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.phone_iphone_rounded, color: AppColors.cyan, size: 22),
+            Icon(
+              AppIcons.phone_iphone_rounded,
+              color: AppColors.cyan,
+              size: 22,
+            ),
             SizedBox(width: 12),
             Text(
               'Masuk dengan Nomor HP',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF3C4043),
+                color: AppColors.textPrimary,
                 letterSpacing: 0.2,
               ),
             ),
@@ -448,14 +460,16 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                     radius: 20,
                     backgroundColor: AppColors.cyan.withValues(alpha: 0.12),
                     child: const Icon(
-                      Icons.phone_android_rounded,
+                      AppIcons.phone_android_rounded,
                       color: AppColors.cyan,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      _isOtpSent ? 'Verifikasi Kode OTP' : 'Masuk dengan Nomor HP',
+                      _isOtpSent
+                          ? 'Verifikasi Kode OTP'
+                          : 'Masuk dengan Nomor HP',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -464,7 +478,10 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      AppIcons.close,
+                      color: AppColors.textSecondary,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -498,7 +515,7 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                           vertical: 14,
                         ),
                         decoration: const BoxDecoration(
-                          color: Color(0xFFF1F3F5),
+                          color: AppColors.surfaceVariant,
                           borderRadius: BorderRadius.horizontal(
                             left: Radius.circular(11),
                           ),
@@ -534,7 +551,9 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 14),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -562,8 +581,9 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.textPrimary,
+                              ),
                             ),
                           )
                         : const Text(
@@ -659,8 +679,8 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _handleVerifyOtp,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.brandGreen,
+                      foregroundColor: AppColors.textPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -672,8 +692,9 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
                         : const Text(
@@ -694,3 +715,41 @@ class _PhoneAuthBottomSheetState extends State<PhoneAuthBottomSheet> {
   }
 }
 
+/// Dialog konfirmasi keluar yang aman terhadap perubahan state AuthGate.
+Future<void> showLogoutConfirmDialog(BuildContext context) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
+        'Keluar',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      content: const Text(
+        'Apakah Anda yakin ingin keluar dari ApoteKita?',
+        style: TextStyle(color: AppColors.textSecondary),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Ya, Keluar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  await AuthService().logout();
+  navigator.pushNamedAndRemoveUntil(AppRoutes.splash, (_) => false);
+}

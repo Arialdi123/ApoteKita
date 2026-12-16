@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/order.dart';
+import '../../models/user.dart';
+import '../../services/auth_service.dart';
 import '../../services/order_service.dart';
 import '../../widgets/order_widgets.dart';
 
-/// Halaman Riwayat & Daftar Pesanan Saya
+/// Halaman Riwayat & Daftar Pesanan Saya.
+/// - Role `user`: hanya menampilkan pesanan milik user aktif dari `OrderService.watchUserOrders`.
+/// - Role `apoteker`, `pegawai`, `admin`: melihat seluruh pesanan.
 class OrdersScreen extends StatefulWidget {
   final bool isTab;
 
@@ -24,111 +28,54 @@ class _OrdersScreenState extends State<OrdersScreen> {
     'Diproses',
     'Siap / Dikirim',
     'Selesai',
+    'Bermasalah',
     'Dibatalkan',
   ];
 
+  List<Order> _applyStatusFilter(List<Order> source) {
+    return source.where((order) {
+      switch (_selectedFilterIndex) {
+        case 0: // Semua
+          return true;
+        case 1: // Menunggu Bayar / Konfirmasi Bukti
+          return order.orderStatus == OrderStatus.pending ||
+              order.orderStatus == OrderStatus.waitingConfirmation;
+        case 2: // Perlu Diproses / Sedang Diproses
+          return order.orderStatus == OrderStatus.needsProcessing ||
+              order.orderStatus == OrderStatus.processing;
+        case 3: // Siap / Dikirim
+          return order.orderStatus == OrderStatus.ready ||
+              order.orderStatus == OrderStatus.shipping;
+        case 4: // Selesai
+          return order.orderStatus == OrderStatus.completed;
+        case 5: // Bermasalah
+          return order.orderStatus == OrderStatus.reported ||
+              order.problemReport != null;
+        case 6: // Dibatalkan
+          return order.orderStatus == OrderStatus.cancelled;
+        default:
+          return true;
+      }
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final authService = AuthService();
     final orderService = OrderService();
 
     final bodyContent = ListenableBuilder(
-      listenable: orderService,
+      listenable: Listenable.merge([authService, orderService]),
       builder: (context, _) {
-        final allOrders = orderService.orders;
+        final currentUser = authService.currentUser;
+        final isStaff =
+            currentUser != null && currentUser.role != UserRole.user;
 
-        final filteredOrders = allOrders.where((order) {
-          switch (_selectedFilterIndex) {
-            case 0: // Semua
-              return true;
-            case 1: // Menunggu Bayar
-              return order.orderStatus == OrderStatus.pending;
-            case 2: // Diproses
-              return order.orderStatus == OrderStatus.processing;
-            case 3: // Siap / Dikirim
-              return order.orderStatus == OrderStatus.ready ||
-                  order.orderStatus == OrderStatus.shipping;
-            case 4: // Selesai
-              return order.orderStatus == OrderStatus.completed;
-            case 5: // Dibatalkan
-              return order.orderStatus == OrderStatus.cancelled;
-            default:
-              return true;
-          }
-        }).toList();
+        final orders = isStaff
+            ? orderService.orders
+            : (currentUser == null ? const <Order>[] : orderService.userOrders);
 
-        return Column(
-          children: [
-            // ── Horizontal Filter Chips ────────────────────────────────────
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                scrollDirection: Axis.horizontal,
-                itemCount: _filters.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final isSelected = _selectedFilterIndex == i;
-                  return InkWell(
-                    onTap: () => setState(() => _selectedFilterIndex = i),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.green
-                            : AppColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.green
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _filters[i],
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? Colors.white
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // ── List of Orders ─────────────────────────────────────────────
-            Expanded(
-              child: filteredOrders.isEmpty
-                  ? _buildEmptyState(context)
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: filteredOrders.length,
-                      itemBuilder: (context, index) {
-                        final order = filteredOrders[index];
-                        return OrderCard(
-                          order: order,
-                          onTap: () {
-                            Navigator.of(context).pushNamed(
-                              AppRoutes.orderDetail,
-                              arguments: order.id,
-                            );
-                          },
-                        );
-                      },
-                    ),
-            ),
-          ],
-        );
+        return _buildOrdersBody(context, orders: orders, isLoading: false);
       },
     );
 
@@ -138,10 +85,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         appBar: AppBar(
           title: const Text('Pesanan Saya'),
           automaticallyImplyLeading: false,
-          actions: const [
-            CartBadgeIcon(),
-            SizedBox(width: 8),
-          ],
+          actions: const [CartBadgeIcon(), SizedBox(width: 8)],
         ),
         body: bodyContent,
       );
@@ -151,12 +95,89 @@ class _OrdersScreenState extends State<OrdersScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Pesanan Saya'),
-        actions: const [
-          CartBadgeIcon(),
-          SizedBox(width: 8),
-        ],
+        actions: const [CartBadgeIcon(), SizedBox(width: 8)],
       ),
       body: bodyContent,
+    );
+  }
+
+  Widget _buildOrdersBody(
+    BuildContext context, {
+    required List<Order> orders,
+    required bool isLoading,
+  }) {
+    final filteredOrders = _applyStatusFilter(orders);
+
+    return Column(
+      children: [
+        // ── Horizontal Filter Chips ────────────────────────────────────
+        SizedBox(
+          height: 48,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            scrollDirection: Axis.horizontal,
+            itemCount: _filters.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final isSelected = _selectedFilterIndex == i;
+              return InkWell(
+                onTap: () => setState(() => _selectedFilterIndex = i),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.green : AppColors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected ? AppColors.green : AppColors.border,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      _filters[i],
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+
+        // ── List of Orders ─────────────────────────────────────────────
+        Expanded(
+          child: isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : filteredOrders.isEmpty
+              ? _buildEmptyState(context)
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredOrders.length,
+                  itemBuilder: (context, index) {
+                    final order = filteredOrders[index];
+                    return OrderCard(
+                      order: order,
+                      onTap: () {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRoutes.orderDetail, arguments: order.id);
+                      },
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -174,7 +195,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.receipt_long_outlined,
+                AppIcons.receipt_long_outlined,
                 size: 64,
                 color: AppColors.cyan,
               ),
@@ -192,10 +213,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const SizedBox(height: 6),
             const Text(
               'Pesanan yang kamu buat akan muncul di sini.',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -203,13 +221,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
               onPressed: () {
                 Navigator.of(context).pushNamed(AppRoutes.catalog);
               },
-              icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+              icon: const Icon(AppIcons.shopping_bag_outlined, size: 18),
               label: const Text('Mulai Belanja'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                backgroundColor: AppColors.brandGreen,
+                foregroundColor: AppColors.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

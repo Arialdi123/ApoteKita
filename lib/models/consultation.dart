@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
-enum PrescriptionStatus {
-  pending,
-  approved,
-  rejected,
-}
+enum PrescriptionStatus { pending, approved, rejected }
 
 extension PrescriptionStatusExtension on PrescriptionStatus {
   String get label {
@@ -22,7 +18,7 @@ extension PrescriptionStatusExtension on PrescriptionStatus {
   Color get color {
     switch (this) {
       case PrescriptionStatus.pending:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case PrescriptionStatus.approved:
         return AppColors.green;
       case PrescriptionStatus.rejected:
@@ -33,11 +29,11 @@ extension PrescriptionStatusExtension on PrescriptionStatus {
   IconData get icon {
     switch (this) {
       case PrescriptionStatus.pending:
-        return Icons.hourglass_top_rounded;
+        return AppIcons.hourglass_top_rounded;
       case PrescriptionStatus.approved:
-        return Icons.verified_rounded;
+        return AppIcons.verified_rounded;
       case PrescriptionStatus.rejected:
-        return Icons.cancel_rounded;
+        return AppIcons.cancel_rounded;
     }
   }
 }
@@ -56,6 +52,10 @@ class PrescriptionRequest {
   PrescriptionStatus status;
   final DateTime createdAt;
   bool isOrdered;
+  final String? imageUrl;
+  final String? imageBase64;
+  int? customTotalPrice;
+  String? prescriptionItemsSummary;
 
   PrescriptionRequest({
     required this.id,
@@ -71,7 +71,16 @@ class PrescriptionRequest {
     this.status = PrescriptionStatus.pending,
     required this.createdAt,
     this.isOrdered = false,
-  }) : approvedMedicineIds = approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
+    this.imageUrl,
+    this.imageBase64,
+    this.customTotalPrice,
+    this.prescriptionItemsSummary,
+  }) : approvedMedicineIds =
+           approvedMedicineIds ?? List<String>.from(requestedMedicineIds);
+
+  bool get hasImage =>
+      (imageUrl != null && imageUrl!.isNotEmpty) ||
+      (imageBase64 != null && imageBase64!.isNotEmpty);
 
   Map<String, dynamic> toMap() {
     return {
@@ -88,6 +97,13 @@ class PrescriptionRequest {
       'status': status.name,
       'createdAt': createdAt.toIso8601String(),
       'isOrdered': isOrdered,
+      if (imageUrl != null && imageUrl!.isNotEmpty) 'imageUrl': imageUrl,
+      if (imageBase64 != null && imageBase64!.isNotEmpty)
+        'imageBase64': imageBase64,
+      if (customTotalPrice != null) 'customTotalPrice': customTotalPrice,
+      if (prescriptionItemsSummary != null &&
+          prescriptionItemsSummary!.isNotEmpty)
+        'prescriptionItemsSummary': prescriptionItemsSummary,
     };
   }
 
@@ -99,7 +115,9 @@ class PrescriptionRequest {
       doctorName: map['doctorName'] ?? '',
       clinicName: map['clinicName'] ?? '',
       notes: map['notes'] ?? '',
-      requestedMedicineIds: List<String>.from(map['requestedMedicineIds'] ?? []),
+      requestedMedicineIds: List<String>.from(
+        map['requestedMedicineIds'] ?? [],
+      ),
       approvedMedicineIds: List<String>.from(map['approvedMedicineIds'] ?? []),
       pharmacistNote: map['pharmacistNote'] ?? '',
       validatedBy: map['validatedBy'],
@@ -111,6 +129,10 @@ class PrescriptionRequest {
           ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
       isOrdered: map['isOrdered'] == true,
+      imageUrl: map['imageUrl']?.toString(),
+      imageBase64: map['imageBase64']?.toString(),
+      customTotalPrice: (map['customTotalPrice'] as num?)?.toInt(),
+      prescriptionItemsSummary: map['prescriptionItemsSummary']?.toString(),
     );
   }
 }
@@ -200,7 +222,8 @@ class ConsultationThread {
       updatedAt: map['updatedAt'] != null
           ? DateTime.tryParse(map['updatedAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
-      messages: (map['messages'] as List<dynamic>?)
+      messages:
+          (map['messages'] as List<dynamic>?)
               ?.map((m) => ChatMessage.fromMap(Map<String, dynamic>.from(m)))
               .toList() ??
           [],

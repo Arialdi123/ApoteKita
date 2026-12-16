@@ -23,6 +23,8 @@ import 'screens/user/medicine_detail_screen.dart';
 import 'screens/user/drug_interaction_screen.dart';
 import 'screens/user/education_screen.dart';
 import 'screens/user/article_detail_screen.dart';
+import 'screens/user/medication_reminder_screen.dart';
+import 'screens/user/chatbot_screen.dart';
 
 // Phase 3 — Pembelian & Pesanan
 import 'screens/user/cart_screen.dart';
@@ -30,9 +32,15 @@ import 'screens/user/checkout_screen.dart';
 import 'screens/user/order_success_screen.dart';
 import 'screens/user/orders_screen.dart';
 import 'screens/user/order_detail_screen.dart';
+import 'screens/notifications/notifications_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'services/article_service.dart';
+import 'services/auth_service.dart';
+import 'services/consultation_service.dart';
+import 'services/interaction_service.dart';
 import 'services/medicine_service.dart';
+import 'services/order_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,8 +67,13 @@ void main() async {
     } else {
       await Firebase.initializeApp();
     }
-    // Otomatis isi koleksi medicines di Firestore jika masih kosong
+    // Otomatis isi & sinkronkan koleksi Firestore
     MedicineService().seedIfEmpty();
+    ArticleService().seedIfEmpty();
+    InteractionService().seedIfEmpty();
+    AuthService().syncUsersFromFirestore();
+    OrderService().seedIfEmpty();
+    ConsultationService().seedIfEmpty();
   } catch (e) {
     debugPrint('Firebase init notice: $e');
   }
@@ -93,11 +106,14 @@ class ApoteKitaApp extends StatelessWidget {
         // Phase 2 — tanpa arguments
         AppRoutes.drugInteraction: (_) => const DrugInteractionScreen(),
         AppRoutes.education: (_) => const EducationScreen(),
+        AppRoutes.medicationReminder: (_) => const MedicationReminderScreen(),
+        AppRoutes.chatbot: (_) => const ChatbotScreen(),
 
         // Phase 3 — tanpa arguments
         AppRoutes.cart: (_) => const CartScreen(),
         AppRoutes.checkout: (_) => const CheckoutScreen(),
         AppRoutes.orders: (_) => const OrdersScreen(),
+        AppRoutes.notifications: (_) => const NotificationsScreen(),
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {

@@ -10,11 +10,7 @@ class ApoteKitaLogo extends StatelessWidget {
   final double size;
   final bool showText;
 
-  const ApoteKitaLogo({
-    super.key,
-    this.size = 80,
-    this.showText = true,
-  });
+  const ApoteKitaLogo({super.key, this.size = 80, this.showText = true});
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +64,7 @@ class ApoteKitaLogo extends StatelessWidget {
                   style: TextStyle(
                     fontSize: size * 0.28,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.green,
+                    color: AppColors.brandGreen,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -152,13 +148,13 @@ class _GradientButtonState extends State<GradientButton>
           width: double.infinity,
           decoration: BoxDecoration(
             color: widget.onPressed == null || widget.isLoading
-                ? const Color(0xFFB0BEC5)
-                : AppColors.green,
+                ? AppColors.disabled
+                : AppColors.brandGreen,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               if (widget.onPressed != null && !widget.isLoading)
                 BoxShadow(
-                  color: AppColors.green.withValues(alpha: 0.25),
+                  color: AppColors.brandGreenShadow,
                   blurRadius: 12,
                   offset: const Offset(0, 5),
                 ),
@@ -171,13 +167,15 @@ class _GradientButtonState extends State<GradientButton>
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.textPrimary,
+                    ),
                   ),
                 )
               : Text(
                   widget.label,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
@@ -241,10 +239,7 @@ class AppTextField extends StatelessWidget {
           textInputAction: textInputAction,
           onFieldSubmitted: onFieldSubmitted,
           focusNode: focusNode,
-          style: const TextStyle(
-            fontSize: 14,
-            color: AppColors.textPrimary,
-          ),
+          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
             suffixIcon: suffixIcon,
@@ -281,9 +276,8 @@ class CurvedFooterBar extends StatelessWidget {
     required this.onTap,
   });
 
-  // Mengikuti color palette yang disesuaikan di role pengguna
-  static const Color _barColor = Color.fromARGB(255, 9, 191, 76);
-  static const Color _cradleColor = Color.fromARGB(255, 255, 238, 3);
+  static const Color _barColor = AppColors.brandGreen;
+  static const Color _cradleColor = AppColors.cyan;
   static const double _barHeight = 64.0;
   static const double _topProtrusion = 14.0;
 
@@ -307,7 +301,7 @@ class CurvedFooterBar extends StatelessWidget {
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    // ── Bar dasar hijau ─────────────────────────────────────
+                    // ── Bar dasar mengikuti warna hijau logo ───────────────
                     Positioned(
                       left: 0,
                       right: 0,
@@ -327,7 +321,7 @@ class CurvedFooterBar extends StatelessWidget {
                       ),
                     ),
 
-                    // ── Kurva kuning & lingkaran aktif yang meluncur halus ──
+                    // ── Aksen biru & indikator aktif yang meluncur halus ───
                     TweenAnimationBuilder<double>(
                       tween: Tween<double>(end: selectedIndex.toDouble()),
                       duration: const Duration(milliseconds: 280),
@@ -352,10 +346,26 @@ class CurvedFooterBar extends StatelessWidget {
                                   color: _barColor,
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(
-                                  items[selectedIndex].activeIcon,
-                                  color: Colors.white,
-                                  size: 22,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeIn,
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                        scale: animation,
+                                        child: FadeTransition(
+                                          opacity: animation,
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: Icon(
+                                    items[selectedIndex].activeIcon,
+                                    key: ValueKey(
+                                      items[selectedIndex].activeIcon,
+                                    ),
+                                    color: AppColors.textPrimary,
+                                    size: AppIconSizes.navigation,
+                                  ),
                                 ),
                               ),
                             ),
@@ -378,21 +388,38 @@ class CurvedFooterBar extends StatelessWidget {
                               label: items[i].label,
                               selected: isSelected,
                               button: true,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => onTap(i),
-                                child: SizedBox(
-                                  height: _barHeight,
-                                  child: Center(
-                                    child: AnimatedOpacity(
-                                      opacity: isSelected ? 0.0 : 1.0,
-                                      duration:
-                                          const Duration(milliseconds: 180),
-                                      child: Icon(
-                                        items[i].icon,
-                                        color:
-                                            Colors.white.withValues(alpha: 0.85),
-                                        size: 24,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  splashColor: AppColors.cyan.withValues(
+                                    alpha: 0.24,
+                                  ),
+                                  highlightColor: AppColors.cyan.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  onTap: () => onTap(i),
+                                  child: SizedBox(
+                                    height: _barHeight,
+                                    child: Center(
+                                      child: AnimatedScale(
+                                        scale: isSelected ? 0.82 : 1,
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        child: AnimatedOpacity(
+                                          opacity: isSelected ? 0.0 : 1.0,
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          child: Icon(
+                                            items[i].icon,
+                                            color: AppColors.textPrimary
+                                                .withValues(alpha: 0.72),
+                                            size: AppIconSizes.navigation,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -410,11 +437,7 @@ class CurvedFooterBar extends StatelessWidget {
           ),
 
           // ── Safe area bawah (untuk gesture bar / navigation bar HP) ─────
-          if (bottomPad > 0)
-            Container(
-              height: bottomPad,
-              color: _barColor,
-            ),
+          if (bottomPad > 0) Container(height: bottomPad, color: _barColor),
         ],
       ),
     );
@@ -439,22 +462,8 @@ class _FooterCradlePainter extends CustomPainter {
     final path = Path()
       ..moveTo(w * 0.04, h * 0.16)
       ..quadraticBezierTo(w * 0.5, -h * 0.04, w * 0.96, h * 0.16)
-      ..cubicTo(
-        w * 0.90,
-        h * 0.28,
-        w * 0.80,
-        h * 0.96,
-        w * 0.50,
-        h * 0.96,
-      )
-      ..cubicTo(
-        w * 0.20,
-        h * 0.96,
-        w * 0.10,
-        h * 0.28,
-        w * 0.04,
-        h * 0.16,
-      )
+      ..cubicTo(w * 0.90, h * 0.28, w * 0.80, h * 0.96, w * 0.50, h * 0.96)
+      ..cubicTo(w * 0.20, h * 0.96, w * 0.10, h * 0.28, w * 0.04, h * 0.16)
       ..close();
 
     canvas.drawPath(path, paint);

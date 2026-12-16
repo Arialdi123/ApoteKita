@@ -78,9 +78,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
         SnackBar(
           content: const Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+              Icon(
+                AppIcons.check_circle_outline,
+                color: AppColors.textPrimary,
+                size: 20,
+              ),
               SizedBox(width: 8),
-              Text('Password berhasil diubah.'),
+              Text(
+                'Password berhasil diubah.',
+                style: TextStyle(color: AppColors.textPrimary),
+              ),
             ],
           ),
           backgroundColor: AppColors.green,
@@ -92,11 +99,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.error_outline, color: Colors.white, size: 20),
+              const Icon(AppIcons.error_outline, color: Colors.white, size: 20),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(result.message ?? 'Terjadi kesalahan.'),
-              ),
+              Expanded(child: Text(result.message ?? 'Terjadi kesalahan.')),
             ],
           ),
           backgroundColor: AppColors.error,
@@ -121,7 +126,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
   }
 
   String? _validateConfirmPassword(String? val) {
-    if (val == null || val.isEmpty) return 'Konfirmasi password tidak boleh kosong.';
+    if (val == null || val.isEmpty)
+      return 'Konfirmasi password tidak boleh kosong.';
     if (val != _newPasswordController.text) return 'Password tidak sama.';
     return null;
   }
@@ -133,7 +139,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
       backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          icon: const Icon(AppIcons.arrow_back_ios_new, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
@@ -161,7 +167,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.lock_person_outlined,
+                          AppIcons.lock_person_outlined,
                           size: 48,
                           color: AppColors.green,
                         ),
@@ -217,14 +223,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
                             focusNode: _oldFocus,
                             onFieldSubmitted: (_) =>
                                 FocusScope.of(context).requestFocus(_newFocus),
-                            prefixIcon: const Icon(Icons.lock_outline,
-                                color: AppColors.cyan),
+                            prefixIcon: const Icon(
+                              AppIcons.lock_outline,
+                              color: AppColors.cyan,
+                            ),
                             validator: _validateOldPassword,
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscureOld
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                                    ? AppIcons.visibility_outlined
+                                    : AppIcons.visibility_off_outlined,
                                 color: AppColors.textSecondary,
                                 size: 20,
                               ),
@@ -248,16 +256,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
                             obscureText: _obscureNew,
                             textInputAction: TextInputAction.next,
                             focusNode: _newFocus,
-                            onFieldSubmitted: (_) =>
-                                FocusScope.of(context).requestFocus(_confirmFocus),
-                            prefixIcon: const Icon(Icons.lock_reset_rounded,
-                                color: AppColors.cyan),
+                            onFieldSubmitted: (_) => FocusScope.of(
+                              context,
+                            ).requestFocus(_confirmFocus),
+                            prefixIcon: const Icon(
+                              AppIcons.lock_reset_rounded,
+                              color: AppColors.cyan,
+                            ),
                             validator: _validateNewPassword,
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscureNew
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                                    ? AppIcons.visibility_outlined
+                                    : AppIcons.visibility_off_outlined,
                                 color: AppColors.textSecondary,
                                 size: 20,
                               ),
@@ -277,19 +288,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
                             textInputAction: TextInputAction.done,
                             focusNode: _confirmFocus,
                             onFieldSubmitted: (_) => _handleSave(),
-                            prefixIcon: const Icon(Icons.lock_outline,
-                                color: AppColors.cyan),
+                            prefixIcon: const Icon(
+                              AppIcons.lock_outline,
+                              color: AppColors.cyan,
+                            ),
                             validator: _validateConfirmPassword,
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscureConfirm
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                                    ? AppIcons.visibility_outlined
+                                    : AppIcons.visibility_off_outlined,
                                 color: AppColors.textSecondary,
                                 size: 20,
                               ),
                               onPressed: () => setState(
-                                  () => _obscureConfirm = !_obscureConfirm),
+                                () => _obscureConfirm = !_obscureConfirm,
+                              ),
                             ),
                           ),
 

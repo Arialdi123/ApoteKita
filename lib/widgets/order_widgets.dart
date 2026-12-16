@@ -4,6 +4,7 @@ import '../app/routes.dart';
 import '../models/cart_item.dart';
 import '../models/order.dart';
 import '../services/cart_service.dart';
+import '../services/receipt_pdf_service.dart';
 
 /// Helper formatting mata uang Rupiah
 String formatRupiah(int amount) {
@@ -22,17 +23,17 @@ String formatRupiah(int amount) {
 IconData resolveMedicineIcon(String? iconType) {
   switch (iconType) {
     case 'pill':
-      return Icons.medication_rounded;
+      return AppIcons.medication_rounded;
     case 'capsule':
-      return Icons.vaccines_rounded;
+      return AppIcons.vaccines_rounded;
     case 'syrup':
-      return Icons.liquor_rounded;
+      return AppIcons.liquor_rounded;
     case 'tablet':
-      return Icons.circle_outlined;
+      return AppIcons.circle_outlined;
     case 'cream':
-      return Icons.clean_hands_rounded;
+      return AppIcons.clean_hands_rounded;
     default:
-      return Icons.medication_liquid_rounded;
+      return AppIcons.medication_liquid_rounded;
   }
 }
 
@@ -60,9 +61,11 @@ class CartBadgeIcon extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             IconButton(
-              icon: Icon(Icons.shopping_cart_rounded, color: iconColor),
+              icon: Icon(AppIcons.shopping_cart_rounded, color: iconColor),
               tooltip: 'Keranjang Belanja',
-              onPressed: onTap ?? () => Navigator.of(context).pushNamed(AppRoutes.cart),
+              onPressed:
+                  onTap ??
+                  () => Navigator.of(context).pushNamed(AppRoutes.cart),
             ),
             if (count > 0)
               Positioned(
@@ -104,18 +107,23 @@ class CartItemCard extends StatelessWidget {
   final CartItem item;
   final ValueChanged<int> onQuantityChanged;
   final VoidCallback onDelete;
+  final ValueChanged<bool?>? onToggleSelected;
+  final List<String> matchedAllergens;
 
   const CartItemCard({
     super.key,
     required this.item,
     required this.onQuantityChanged,
     required this.onDelete,
+    this.onToggleSelected,
+    this.matchedAllergens = const [],
   });
 
   @override
   Widget build(BuildContext context) {
     final bool isMaxStock = item.quantity >= item.stock;
     final bool isMinQuantity = item.quantity <= 1;
+    final bool hasAllergyWarning = matchedAllergens.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -123,7 +131,12 @@ class CartItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: hasAllergyWarning
+              ? AppColors.error.withValues(alpha: 0.7)
+              : AppColors.border,
+          width: hasAllergyWarning ? 1.5 : 1,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -135,17 +148,24 @@ class CartItemCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (onToggleSelected != null)
+            Checkbox(
+              value: item.isSelected,
+              activeColor: AppColors.cyan,
+              onChanged: onToggleSelected,
+              visualDensity: VisualDensity.compact,
+            ),
           // Icon obat
           Container(
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: AppColors.green,
+              color: hasAllergyWarning ? AppColors.error : AppColors.green,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               resolveMedicineIcon(item.imageIcon),
-              color: Colors.white,
+              color: hasAllergyWarning ? Colors.white : AppColors.textPrimary,
               size: 28,
             ),
           ),
@@ -156,15 +176,33 @@ class CartItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.medicineName,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.medicineName,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (hasAllergyWarning) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message:
+                            'Berpotensi memicu alergi: ${matchedAllergens.join(', ')}',
+                        child: const Icon(
+                          AppIcons.warning_amber_rounded,
+                          color: AppColors.error,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -174,6 +212,27 @@ class CartItemCard extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (hasAllergyWarning) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Alergi: ${matchedAllergens.join(', ')}',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   formatRupiah(item.price),
@@ -193,8 +252,11 @@ class CartItemCard extends StatelessWidget {
             children: [
               // Tombol Delete
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded,
-                    size: 20, color: AppColors.error),
+                icon: const Icon(
+                  AppIcons.delete_outline_rounded,
+                  size: 20,
+                  color: AppColors.error,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: onDelete,
@@ -218,12 +280,15 @@ class CartItemCard extends StatelessWidget {
                           ? null
                           : () => onQuantityChanged(item.quantity - 1),
                       borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(20)),
+                        left: Radius.circular(20),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Icon(
-                          Icons.remove_rounded,
+                          AppIcons.remove_rounded,
                           size: 16,
                           color: isMinQuantity
                               ? AppColors.textHint
@@ -251,12 +316,15 @@ class CartItemCard extends StatelessWidget {
                           ? null
                           : () => onQuantityChanged(item.quantity + 1),
                       borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(20)),
+                        right: Radius.circular(20),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Icon(
-                          Icons.add_rounded,
+                          AppIcons.add_rounded,
                           size: 16,
                           color: isMaxStock
                               ? AppColors.textHint
@@ -280,11 +348,7 @@ class OrderCard extends StatelessWidget {
   final Order order;
   final VoidCallback onTap;
 
-  const OrderCard({
-    super.key,
-    required this.order,
-    required this.onTap,
-  });
+  const OrderCard({super.key, required this.order, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -320,48 +384,63 @@ class OrderCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      order.pickupMethod.icon,
-                      size: 16,
-                      color: AppColors.cyan,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      order.id,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: status.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: status.color.withValues(alpha: 0.3),
-                    ),
-                  ),
+                Expanded(
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(status.icon, size: 12, color: status.color),
-                      const SizedBox(width: 4),
-                      Text(
-                        status.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: status.color,
+                      Icon(
+                        order.pickupMethod.icon,
+                        size: 16,
+                        color: AppColors.cyan,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          order.id,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: status.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: status.color.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(status.icon, size: 12, color: status.color),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            status.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: status.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -370,10 +449,7 @@ class OrderCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               formattedDate,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textHint,
-              ),
+              style: const TextStyle(fontSize: 11, color: AppColors.textHint),
             ),
 
             const Divider(height: 20, color: AppColors.border),
@@ -439,27 +515,33 @@ class OrderCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Total Pembayaran',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Total Pembayaran',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      formatRupiah(order.total),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.green,
+                      Text(
+                        formatRupiah(order.total),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.green,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: const [
                     Text(
                       'Lihat Detail',
@@ -471,7 +553,7 @@ class OrderCard extends StatelessWidget {
                     ),
                     SizedBox(width: 4),
                     Icon(
-                      Icons.arrow_forward_ios_rounded,
+                      AppIcons.arrow_forward_ios_rounded,
                       size: 12,
                       color: AppColors.cyan,
                     ),
@@ -490,10 +572,7 @@ class OrderCard extends StatelessWidget {
 class OrderStatusTimeline extends StatelessWidget {
   final Order order;
 
-  const OrderStatusTimeline({
-    super.key,
-    required this.order,
-  });
+  const OrderStatusTimeline({super.key, required this.order});
 
   @override
   Widget build(BuildContext context) {
@@ -511,7 +590,7 @@ class OrderStatusTimeline extends StatelessWidget {
         ),
         child: const Row(
           children: [
-            Icon(Icons.cancel_rounded, color: AppColors.error, size: 24),
+            Icon(AppIcons.cancel_rounded, color: AppColors.error, size: 24),
             SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -536,19 +615,17 @@ class OrderStatusTimeline extends StatelessWidget {
         subtitle: order.paymentStatus == PaymentStatus.paid
             ? 'Pembayaran Berhasil'
             : (order.paymentMethod == PaymentMethod.payAtPharmacy
-                ? 'Bayar di Apotek'
-                : 'Menunggu Pembayaran'),
+                  ? 'Bayar di Apotek'
+                  : 'Menunggu Pembayaran'),
       ),
-      const _StepItem(
-          title: 'Diproses', subtitle: 'Obat disiapkan apoteker'),
+      const _StepItem(title: 'Diproses', subtitle: 'Obat disiapkan apoteker'),
       _StepItem(
         title: isPickup ? 'Siap Diambil' : 'Sedang Dikirim',
         subtitle: isPickup
             ? 'Dapat diambil di apotek'
             : 'Dalam perjalanan oleh kurir',
       ),
-      const _StepItem(
-          title: 'Selesai', subtitle: 'Pesanan telah diterima'),
+      const _StepItem(title: 'Selesai', subtitle: 'Pesanan telah diterima'),
     ];
 
     // Determine active step index (0 to 4)
@@ -557,7 +634,12 @@ class OrderStatusTimeline extends StatelessWidget {
       case OrderStatus.pending:
         activeIndex = (order.paymentStatus == PaymentStatus.paid) ? 2 : 1;
         break;
+      case OrderStatus.waitingConfirmation:
+        activeIndex = 1;
+        break;
+      case OrderStatus.needsProcessing:
       case OrderStatus.processing:
+      case OrderStatus.reported:
         activeIndex = 2;
         break;
       case OrderStatus.ready:
@@ -594,13 +676,19 @@ class OrderStatusTimeline extends StatelessWidget {
                         : AppColors.background,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isCompleted ? Colors.transparent : AppColors.border,
+                      color: isCompleted
+                          ? Colors.transparent
+                          : AppColors.border,
                       width: 2,
                     ),
                   ),
                   child: Center(
                     child: isCompleted
-                        ? const Icon(Icons.check, size: 14, color: Colors.white)
+                        ? const Icon(
+                            AppIcons.check,
+                            size: 14,
+                            color: AppColors.textPrimary,
+                          )
                         : Text(
                             '${index + 1}',
                             style: const TextStyle(
@@ -634,8 +722,9 @@ class OrderStatusTimeline extends StatelessWidget {
                       step.title,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isCurrent ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: isCurrent
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                         color: isCompleted
                             ? AppColors.textPrimary
                             : AppColors.textHint,
@@ -666,4 +755,87 @@ class _StepItem {
   final String title;
   final String subtitle;
   const _StepItem({required this.title, required this.subtitle});
+}
+
+// ─── Tombol Unduh Struk PDF (User & Staf) ─────────────────────────────────────
+class DownloadReceiptButton extends StatefulWidget {
+  final Order order;
+  final bool compact;
+
+  const DownloadReceiptButton({
+    super.key,
+    required this.order,
+    this.compact = false,
+  });
+
+  @override
+  State<DownloadReceiptButton> createState() => _DownloadReceiptButtonState();
+}
+
+class _DownloadReceiptButtonState extends State<DownloadReceiptButton> {
+  bool _isGenerating = false;
+
+  Future<void> _handlePressed() async {
+    if (_isGenerating) return;
+    setState(() => _isGenerating = true);
+    try {
+      await ReceiptPdfService.downloadOrPrintReceipt(widget.order);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat struk PDF: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGenerating = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final button = OutlinedButton.icon(
+      onPressed: _isGenerating ? null : _handlePressed,
+      icon: _isGenerating
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.cyan,
+              ),
+            )
+          : const Icon(
+              AppIcons.picture_as_pdf_rounded,
+              size: 18,
+              color: AppColors.cyan,
+            ),
+      label: Text(
+        _isGenerating ? 'Menyiapkan Struk...' : 'Unduh Struk',
+        style: TextStyle(
+          color: AppColors.cyan,
+          fontWeight: FontWeight.w700,
+          fontSize: widget.compact ? 12 : 14,
+        ),
+      ),
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: AppColors.cyan),
+        backgroundColor: AppColors.cyan.withValues(alpha: 0.06),
+        minimumSize: widget.compact ? const Size(0, 38) : const Size(0, 48),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.compact ? 12 : 16,
+          vertical: widget.compact ? 8 : 12,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
+    if (widget.compact) {
+      return button;
+    }
+    return SizedBox(width: double.infinity, child: button);
+  }
 }

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/consultation.dart';
@@ -7,17 +9,22 @@ import '../../services/auth_service.dart';
 import '../../services/consultation_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/cart_service.dart';
+import '../../utils/prescription_image_helper.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
+import '../../widgets/prescription_image_preview.dart';
 
 /// Tab Konsultasi & Resep Obat untuk Pengguna (terhubung langsung ke Dashboard Apoteker)
 class UserConsultationTab extends StatelessWidget {
-  const UserConsultationTab({super.key});
+  final int initialTabIndex;
+
+  const UserConsultationTab({super.key, this.initialTabIndex = 0});
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
+      initialIndex: initialTabIndex,
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -26,9 +33,15 @@ class UserConsultationTab extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           automaticallyImplyLeading: false,
-          actions: const [
-            CartBadgeIcon(),
-            SizedBox(width: 8),
+          actions: [
+            IconButton(
+              tooltip: 'Asisten Virtual (Chatbot)',
+              icon: const Icon(AppIcons.smart_toy_outlined, color: AppColors.cyan),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.chatbot),
+            ),
+            const CartBadgeIcon(),
+            const SizedBox(width: 8),
           ],
           bottom: const TabBar(
             labelColor: AppColors.green,
@@ -42,10 +55,7 @@ class UserConsultationTab extends StatelessWidget {
           ),
         ),
         body: const TabBarView(
-          children: [
-            _UserChatListSection(),
-            _UserPrescriptionSection(),
-          ],
+          children: [_UserChatListSection(), _UserPrescriptionSection()],
         ),
       ),
     );
@@ -92,7 +102,10 @@ class _UserChatListSection extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'Tanyakan dosis, aturan pakai, atau keluhan Anda kepada Apoteker kami.',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -101,8 +114,9 @@ class _UserChatListSection extends StatelessWidget {
                     labelText: 'Topik Konsultasi',
                     hintText: 'Misal: Dosis obat batuk anak',
                   ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Topik wajib diisi' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Topik wajib diisi'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -141,7 +155,7 @@ class _UserChatListSection extends StatelessWidget {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.send_rounded, size: 18),
+                    icon: const Icon(AppIcons.send_rounded, size: 18),
                     label: const Text('Kirim & Buka Chat'),
                   ),
                 ),
@@ -167,10 +181,10 @@ class _UserChatListSection extends StatelessWidget {
           backgroundColor: AppColors.background,
           floatingActionButton: FloatingActionButton.extended(
             heroTag: 'fab_user_chat',
-            backgroundColor: AppColors.green,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.brandGreen,
+            foregroundColor: AppColors.textPrimary,
             onPressed: () => _showNewChatSheet(context),
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            icon: const Icon(AppIcons.chat_bubble_outline_rounded),
             label: const Text(
               'Tanya Apoteker',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -193,23 +207,26 @@ class _UserChatListSection extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final t = threads[index];
                     final last = t.lastMessage;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Material(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 8,
                         ),
                         leading: CircleAvatar(
-                          backgroundColor:
-                              AppColors.cyan.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.cyan.withValues(
+                            alpha: 0.12,
+                          ),
                           child: const Icon(
-                            Icons.medical_information_rounded,
+                            AppIcons.medical_information_rounded,
                             color: AppColors.cyan,
                           ),
                         ),
@@ -233,10 +250,11 @@ class _UserChatListSection extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: (t.isResolved
-                                        ? AppColors.green
-                                        : AppColors.cyan)
-                                    .withValues(alpha: 0.12),
+                                color:
+                                    (t.isResolved
+                                            ? AppColors.green
+                                            : AppColors.cyan)
+                                        .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -277,7 +295,8 @@ class _UserChatListSection extends StatelessWidget {
                           );
                         },
                       ),
-                    );
+                    ),
+                  );
                   },
                 ),
         );
@@ -297,6 +316,57 @@ class _UserPrescriptionSection extends StatelessWidget {
     final selectedMedIds = <String>{};
     final medicines = MedicineService().medicinesList;
     final formKey = GlobalKey<FormState>();
+    final picker = ImagePicker();
+
+    ProcessedPrescriptionImage? processedImage;
+    String? imageError;
+    bool isProcessingImage = false;
+    bool isSubmitting = false;
+
+    Future<void> pickPrescriptionImage(
+      ImageSource source,
+      StateSetter setModalState,
+    ) async {
+      if (isProcessingImage || isSubmitting) return;
+      setModalState(() {
+        isProcessingImage = true;
+        imageError = null;
+      });
+
+      try {
+        final picked = await picker.pickImage(
+          source: source,
+          maxWidth: PrescriptionImageHelper.maxDimensionPx.toDouble(),
+          maxHeight: PrescriptionImageHelper.maxDimensionPx.toDouble(),
+          imageQuality: PrescriptionImageHelper.jpegQuality,
+        );
+        if (picked == null) {
+          setModalState(() => isProcessingImage = false);
+          return;
+        }
+
+        final rawBytes = await picked.readAsBytes();
+        final result = PrescriptionImageHelper.processRawBytes(rawBytes);
+
+        setModalState(() {
+          processedImage = result;
+          imageError = null;
+          isProcessingImage = false;
+        });
+      } on PrescriptionImageValidationException catch (e) {
+        setModalState(() {
+          processedImage = null;
+          imageError = e.message;
+          isProcessingImage = false;
+        });
+      } catch (e) {
+        setModalState(() {
+          processedImage = null;
+          imageError = 'Gagal memuat gambar: $e';
+          isProcessingImage = false;
+        });
+      }
+    }
 
     showModalBottomSheet(
       context: context,
@@ -309,7 +379,7 @@ class _UserPrescriptionSection extends StatelessWidget {
           ),
           child: Container(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
             ),
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
@@ -340,6 +410,152 @@ class _UserPrescriptionSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
+
+                    // ── Foto Resep Dokter ──────────────────────────────────
+                    const Text(
+                      'Foto Resep Dokter (Opsional, maks 500 KB):',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (isProcessingImage)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Column(
+                          children: [
+                            CircularProgressIndicator(color: AppColors.cyan),
+                            SizedBox(height: 10),
+                            Text(
+                              'Mengompres & memvalidasi foto resep...',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (processedImage != null) ...[
+                      PrescriptionImagePreview(
+                        memoryBytes: processedImage!.bytes,
+                        height: 150,
+                        title: 'Preview Resep',
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${processedImage!.width}x${processedImage!.height}px • ${processedImage!.compressedSizeKb.toStringAsFixed(0)} KB (base64: ${processedImage!.base64SizeKb.toStringAsFixed(0)} KB)',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => setModalState(() {
+                                    processedImage = null;
+                                    imageError = null;
+                                  }),
+                            icon: const Icon(
+                              AppIcons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.error,
+                            ),
+                            label: const Text(
+                              'Hapus',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          if (!kIsWeb) ...[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => pickPrescriptionImage(
+                                  ImageSource.camera,
+                                  setModalState,
+                                ),
+                                icon: const Icon(
+                                  AppIcons.camera_alt_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Kamera'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => pickPrescriptionImage(
+                                ImageSource.gallery,
+                                setModalState,
+                              ),
+                              icon: Icon(
+                                kIsWeb
+                                    ? AppIcons.upload_file_rounded
+                                    : AppIcons.photo_library_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                kIsWeb ? 'Pilih File Resep' : 'Galeri',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (imageError != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.error_outline_rounded,
+                              color: AppColors.error,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                imageError!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: doctorCtrl,
                       decoration: const InputDecoration(
@@ -418,33 +634,61 @@ class _UserPrescriptionSection extends StatelessWidget {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: () async {
-                          if (!formKey.currentState!.validate()) return;
-                          if (selectedMedIds.isEmpty) {
-                            AppFeedback.showError(
-                              context,
-                              'Pilih minimal 1 obat yang diajukan pada resep.',
-                            );
-                            return;
-                          }
-                          final user = AuthService().currentUser;
-                          await ConsultationService().submitPrescription(
-                            userId: user?.id ?? 'dev-001',
-                            userName: user?.name ?? 'Pengguna',
-                            doctorName: doctorCtrl.text,
-                            clinicName: clinicCtrl.text,
-                            notes: notesCtrl.text,
-                            requestedMedicineIds: selectedMedIds.toList(),
-                          );
-                          if (!ctx.mounted) return;
-                          Navigator.of(ctx).pop();
-                          AppFeedback.showSuccess(
-                            context,
-                            'Resep berhasil dikirim! Menunggu validasi Apoteker.',
-                          );
-                        },
-                        icon: const Icon(Icons.upload_file_rounded, size: 18),
-                        label: const Text('Kirim Resep ke Apoteker'),
+                        onPressed: (isSubmitting || isProcessingImage)
+                            ? null
+                            : () async {
+                                if (!formKey.currentState!.validate()) return;
+                                if (selectedMedIds.isEmpty) {
+                                  AppFeedback.showError(
+                                    context,
+                                    'Pilih minimal 1 obat yang diajukan pada resep.',
+                                  );
+                                  return;
+                                }
+                                setModalState(() => isSubmitting = true);
+                                try {
+                                  final user = AuthService().currentUser;
+                                  await ConsultationService()
+                                      .submitPrescription(
+                                        userId: user?.id ?? 'dev-001',
+                                        userName: user?.name ?? 'Pengguna',
+                                        doctorName: doctorCtrl.text,
+                                        clinicName: clinicCtrl.text,
+                                        notes: notesCtrl.text,
+                                        requestedMedicineIds: selectedMedIds
+                                            .toList(),
+                                        imageBase64: processedImage?.base64Data,
+                                      );
+                                  if (!ctx.mounted) return;
+                                  Navigator.of(ctx).pop();
+                                  AppFeedback.showSuccess(
+                                    context,
+                                    'Resep berhasil dikirim! Menunggu validasi Apoteker.',
+                                  );
+                                } finally {
+                                  if (ctx.mounted) {
+                                    setModalState(() => isSubmitting = false);
+                                  }
+                                }
+                              },
+                        icon: isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                AppIcons.upload_file_rounded,
+                                size: 18,
+                              ),
+                        label: Text(
+                          isSubmitting
+                              ? 'Mengirim Resep...'
+                              : 'Kirim Resep ke Apoteker',
+                        ),
                       ),
                     ),
                   ],
@@ -481,10 +725,7 @@ class _UserPrescriptionSection extends StatelessWidget {
       );
       Navigator.of(context).pushNamed(AppRoutes.cart);
     } else {
-      AppFeedback.showError(
-        context,
-        'Stok obat pada resep ini sedang kosong.',
-      );
+      AppFeedback.showError(context, 'Stok obat pada resep ini sedang kosong.');
     }
   }
 
@@ -506,7 +747,7 @@ class _UserPrescriptionSection extends StatelessWidget {
             backgroundColor: AppColors.cyan,
             foregroundColor: Colors.white,
             onPressed: () => _showSubmitPrescriptionSheet(context),
-            icon: const Icon(Icons.assignment_add),
+            icon: const Icon(AppIcons.assignment_add),
             label: const Text(
               'Unggah Resep',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -525,8 +766,10 @@ class _UserPrescriptionSection extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final req = list[index];
                     final medNames = req.approvedMedicineIds
-                        .map((id) =>
-                            medService.getMedicineByIdSync(id)?.name ?? id)
+                        .map(
+                          (id) =>
+                              medService.getMedicineByIdSync(id)?.name ?? id,
+                        )
                         .join(', ');
 
                     return Container(
@@ -558,7 +801,9 @@ class _UserPrescriptionSection extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: req.status.color.withValues(alpha: 0.12),
+                                  color: req.status.color.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
@@ -600,6 +845,15 @@ class _UserPrescriptionSection extends StatelessWidget {
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          if (req.hasImage) ...[
+                            const SizedBox(height: 10),
+                            PrescriptionImagePreview(
+                              imageUrl: req.imageUrl,
+                              imageBase64: req.imageBase64,
+                              height: 130,
+                              title: 'Foto Resep ${req.id}',
+                            ),
+                          ],
                           if (medNames.isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Text(
@@ -637,13 +891,13 @@ class _UserPrescriptionSection extends StatelessWidget {
                                 onPressed: req.isOrdered
                                     ? null
                                     : () => _orderApprovedPrescription(
-                                          context,
-                                          req,
-                                        ),
+                                        context,
+                                        req,
+                                      ),
                                 icon: Icon(
                                   req.isOrdered
-                                      ? Icons.check_circle_rounded
-                                      : Icons.add_shopping_cart_rounded,
+                                      ? AppIcons.check_circle_rounded
+                                      : AppIcons.add_shopping_cart_rounded,
                                   size: 18,
                                 ),
                                 label: Text(
@@ -683,6 +937,19 @@ class ConsultationChatScreen extends StatefulWidget {
 class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
   final _msgController = TextEditingController();
   final _scrollController = ScrollController();
+  int _lastMessageCount = 0;
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -701,7 +968,8 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
     await ConsultationService().sendMessage(
       threadId: widget.threadId,
       senderId: user?.id ?? widget.senderRole,
-      senderName: user?.name ??
+      senderName:
+          user?.name ??
           (widget.senderRole == 'apoteker' ? 'Apoteker' : 'Pengguna'),
       senderRole: widget.senderRole,
       text: text,
@@ -735,6 +1003,14 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
           );
         }
 
+        if (thread.messages.length != _lastMessageCount) {
+          final isNewIncoming = thread.messages.length > _lastMessageCount;
+          _lastMessageCount = thread.messages.length;
+          if (isNewIncoming) {
+            _scrollToBottom();
+          }
+        }
+
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
@@ -765,10 +1041,7 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
               if (widget.senderRole == 'apoteker')
                 TextButton(
                   onPressed: () {
-                    service.toggleThreadResolved(
-                      thread.id,
-                      !thread.isResolved,
-                    );
+                    service.toggleThreadResolved(thread.id, !thread.isResolved);
                   },
                   child: Text(
                     thread.isResolved ? 'Buka Lagi' : 'Tandai Selesai',
@@ -779,6 +1052,62 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
           ),
           body: Column(
             children: [
+              if (widget.senderRole == 'apoteker')
+                FutureBuilder(
+                  future: AuthService().fetchUserProfile(thread.userId),
+                  builder: (context, snap) {
+                    final patient = snap.data;
+                    final allergies = patient?.allergies ?? const <String>[];
+                    final phone = patient?.phone ?? '';
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: allergies.isNotEmpty
+                            ? AppColors.error.withValues(alpha: 0.08)
+                            : AppColors.cyan.withValues(alpha: 0.08),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: allergies.isNotEmpty
+                                ? AppColors.error.withValues(alpha: 0.3)
+                                : AppColors.border,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            allergies.isNotEmpty
+                                ? AppIcons.warning_amber_rounded
+                                : AppIcons.person_outline_rounded,
+                            size: 18,
+                            color: allergies.isNotEmpty
+                                ? AppColors.error
+                                : AppColors.cyan,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pasien: ${patient?.name ?? thread.userName}'
+                              '${phone.isNotEmpty ? ' • $phone' : ''}\n'
+                              'Alergi Obat: ${allergies.isEmpty ? 'Tidak ada catatan alergi' : allergies.join(', ')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: allergies.isNotEmpty
+                                    ? AppColors.error
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,
@@ -791,8 +1120,9 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
                         '${m.sentAt.hour.toString().padLeft(2, '0')}:${m.sentAt.minute.toString().padLeft(2, '0')}';
 
                     return Align(
-                      alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: isMe
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         constraints: BoxConstraints(
@@ -823,7 +1153,9 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: isMe
-                                    ? Colors.white.withValues(alpha: 0.9)
+                                    ? AppColors.textPrimary.withValues(
+                                        alpha: 0.9,
+                                      )
                                     : AppColors.cyan,
                               ),
                             ),
@@ -833,7 +1165,7 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 color: isMe
-                                    ? Colors.white
+                                    ? AppColors.textPrimary
                                     : AppColors.textPrimary,
                               ),
                             ),
@@ -845,7 +1177,9 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: isMe
-                                      ? Colors.white.withValues(alpha: 0.75)
+                                      ? AppColors.textPrimary.withValues(
+                                          alpha: 0.72,
+                                        )
                                       : AppColors.textHint,
                                 ),
                               ),
@@ -887,11 +1221,11 @@ class _ConsultationChatScreenState extends State<ConsultationChatScreen> {
                       const SizedBox(width: 8),
                       IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: AppColors.green,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.brandGreen,
+                          foregroundColor: AppColors.textPrimary,
                         ),
                         onPressed: _send,
-                        icon: const Icon(Icons.send_rounded, size: 20),
+                        icon: const Icon(AppIcons.send_rounded, size: 20),
                       ),
                     ],
                   ),

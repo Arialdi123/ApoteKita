@@ -16,6 +16,7 @@ class Medicine {
   final List<String> keywords; // untuk search
   final String genericName;
   final String unit;
+  final bool requiresPrescription;
 
   const Medicine({
     required this.id,
@@ -33,6 +34,7 @@ class Medicine {
     this.keywords = const [],
     this.genericName = '',
     this.unit = 'Strip / Botol',
+    this.requiresPrescription = false,
   });
 
   String get displayGenericName =>
@@ -70,6 +72,8 @@ class Medicine {
       keywords: List<String>.from(map['keywords'] ?? []),
       genericName: map['genericName'] ?? '',
       unit: map['unit'] ?? 'Strip / Botol',
+      requiresPrescription: map['requiresPrescription'] == true ||
+          (map['warning']?.toString().toLowerCase().contains('resep dokter') ?? false),
     );
   }
 
@@ -90,6 +94,7 @@ class Medicine {
       'keywords': keywords,
       'genericName': genericName,
       'unit': unit,
+      'requiresPrescription': requiresPrescription,
     };
   }
 }

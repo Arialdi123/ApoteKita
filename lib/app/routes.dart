@@ -25,6 +25,8 @@ class AppRoutes {
   static const String drugInteraction = '/drug-interaction';
   static const String education = '/education';
   static const String articleDetail = '/article-detail';
+  static const String medicationReminder = '/medication-reminder';
+  static const String chatbot = '/chatbot';
 
   // ─── Phase 3: Pembelian & Pesanan ────────────────────────────────────────
   static const String cart = '/cart';
@@ -32,6 +34,7 @@ class AppRoutes {
   static const String orderSuccess = '/order-success';
   static const String orders = '/orders';
   static const String orderDetail = '/order-detail';
+  static const String notifications = '/notifications';
 
   /// Tentukan rute beranda sesuai role pengguna.
   static String dashboardForRole(UserRole role) {
