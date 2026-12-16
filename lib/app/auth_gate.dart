@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../screens/auth/app_intro_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/user/home_screen.dart';
 import '../screens/apoteker/apoteker_dashboard_screen.dart';
@@ -75,9 +76,17 @@ class AuthGate extends StatelessWidget {
                 return widgetForRole(authService.currentUser!.role);
               }
 
+              if (!authService.hasCompletedIntro) {
+                return const AppIntroScreen();
+              }
+
               return const LoginScreen();
             },
           );
+        }
+
+        if (!authService.hasCompletedIntro) {
+          return const AppIntroScreen();
         }
 
         return const LoginScreen();

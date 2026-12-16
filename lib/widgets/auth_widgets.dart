@@ -216,13 +216,16 @@ class GoogleSignInButton extends StatelessWidget {
                     height: 22,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF3C4043),
-                      letterSpacing: 0.2,
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF3C4043),
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ],
@@ -263,13 +266,16 @@ class PhoneSignInButton extends StatelessWidget {
               size: 22,
             ),
             SizedBox(width: 12),
-            Text(
-              'Masuk dengan Nomor HP',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-                letterSpacing: 0.2,
+            Flexible(
+              child: Text(
+                'Masuk dengan Nomor HP',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ],
