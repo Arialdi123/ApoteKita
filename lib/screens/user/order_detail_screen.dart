@@ -50,7 +50,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         if (!mounted) return;
         if (status.isPaid) {
           timer.cancel();
-          await OrderService().updatePaymentStatus(orderId, PaymentStatus.paid);
+          OrderService().updatePaymentStatus(orderId, PaymentStatus.paid);
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -61,7 +61,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           );
         } else if (status.isFailed) {
           timer.cancel();
-          await OrderService().updatePaymentStatus(orderId, PaymentStatus.failed);
+          OrderService().updatePaymentStatus(orderId, PaymentStatus.failed);
         }
       } catch (_) {
         // Abaikan error sementara saat polling otomatis
@@ -168,7 +168,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (!mounted) return;
 
       if (status.isPaid) {
-        await OrderService().updatePaymentStatus(order.id, PaymentStatus.paid);
+        OrderService().updatePaymentStatus(order.id, PaymentStatus.paid);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -178,7 +178,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ),
         );
       } else if (status.isFailed) {
-        await OrderService().updatePaymentStatus(order.id, PaymentStatus.failed);
+        OrderService().updatePaymentStatus(order.id, PaymentStatus.failed);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -5,9 +5,9 @@ import '../../app/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/app_widgets.dart';
 
-/// Halaman pengenalan aplikasi sebelum masuk ke halaman Login.
-/// Menampilkan sapaan maskot/logo dengan speech bubble bergaya ramah,
-/// deskripsi fungsi utama, serta cara kerja aplikasi ApoteKita.
+/// Halaman onboarding modern ApoteKita (3 slide geser) sebelum Login.
+/// Mempertahankan palet warna `AppColors` dengan visual lega, animasi halus,
+/// tombol Lewati, indikator slide, serta CTA bertahap (`Lanjut` → `Mulai Sekarang`).
 class AppIntroScreen extends StatefulWidget {
   final VoidCallback? onContinue;
 
@@ -17,37 +17,108 @@ class AppIntroScreen extends StatefulWidget {
   State<AppIntroScreen> createState() => _AppIntroScreenState();
 }
 
+class _IntroSlideData {
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final Color secondaryAccent;
+  final bool useBrandLogo;
+  final IconData? heroIcon;
+  final IconData topChipIcon;
+  final String topChipLabel;
+  final IconData bottomChipIcon;
+  final String bottomChipLabel;
+
+  const _IntroSlideData({
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.secondaryAccent,
+    this.useBrandLogo = false,
+    this.heroIcon,
+    required this.topChipIcon,
+    required this.topChipLabel,
+    required this.bottomChipIcon,
+    required this.bottomChipLabel,
+  });
+}
+
 class _AppIntroScreenState extends State<AppIntroScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _animController;
+  static const List<_IntroSlideData> _slides = [
+    _IntroSlideData(
+      eyebrow: 'APOTEK DIGITAL',
+      title: 'Selamat Datang di ApoteKita',
+      subtitle:
+          'Cari informasi obat terpercaya, konsultasi dengan apoteker, dan pesan obat secara aman dalam satu aplikasi.',
+      accent: AppColors.cyan,
+      secondaryAccent: AppColors.brandGreen,
+      useBrandLogo: true,
+      topChipIcon: AppIcons.verified_rounded,
+      topChipLabel: 'Informasi Jelas',
+      bottomChipIcon: AppIcons.health_and_safety_rounded,
+      bottomChipLabel: 'Cek Aman',
+    ),
+    _IntroSlideData(
+      eyebrow: 'KONSULTASI & RESEP',
+      title: 'Cek Obat & Konsultasi Apoteker',
+      subtitle:
+          'Deteksi potensi interaksi serta alergi obat otomatis, atau unggah foto resep dokter untuk divalidasi apoteker.',
+      accent: AppColors.brandGreen,
+      secondaryAccent: AppColors.cyan,
+      heroIcon: AppIcons.medical_information_rounded,
+      topChipIcon: AppIcons.compare_arrows_rounded,
+      topChipLabel: 'Cek Interaksi',
+      bottomChipIcon: AppIcons.chat_bubble_rounded,
+      bottomChipLabel: 'Chat Apoteker',
+    ),
+    _IntroSlideData(
+      eyebrow: 'ORDER & PENGINGAT',
+      title: 'Checkout Mudah & Pengingat Obat',
+      subtitle:
+          'Stok real-time, pilih antar atau ambil di apotek, atur jadwal minum obat, dan unduh struk PDF kapan saja.',
+      accent: AppColors.orange,
+      secondaryAccent: AppColors.brandGreen,
+      heroIcon: AppIcons.local_shipping_rounded,
+      topChipIcon: AppIcons.alarm_rounded,
+      topChipLabel: 'Pengingat Obat',
+      bottomChipIcon: AppIcons.picture_as_pdf_rounded,
+      bottomChipLabel: 'Struk PDF',
+    ),
+  ];
+
+  late final PageController _pageController;
+  late final AnimationController _entranceController;
   late final Animation<double> _fadeAnim;
-  late final Animation<double> _popAnim;
+  int _currentPage = 0;
+
+  bool get _isLastPage => _currentPage == _slides.length - 1;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _pageController = PageController();
+    _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 520),
     );
     _fadeAnim = CurvedAnimation(
-      parent: _animController,
+      parent: _entranceController,
       curve: Curves.easeOutCubic,
     );
-    _popAnim = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutBack,
-    );
-    _animController.forward();
+    _entranceController.forward();
   }
 
   @override
   void dispose() {
-    _animController.dispose();
+    _pageController.dispose();
+    _entranceController.dispose();
     super.dispose();
   }
 
-  void _handleContinue() {
+  void _completeIntro() {
     if (widget.onContinue != null) {
       widget.onContinue!();
       return;
@@ -59,473 +130,454 @@ class _AppIntroScreenState extends State<AppIntroScreen>
     }
   }
 
+  void _handlePrimaryAction() {
+    if (_isLastPage) {
+      _completeIntro();
+      return;
+    }
+
+    _pageController.nextPage(
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final activeSlide = _slides[_currentPage];
+
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                // ── Top Badge ──────────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                  child: Row(
+      backgroundColor: AppColors.surface,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // ── Latar ambient lembut yang berubah mengikuti slide aktif ───────
+          Positioned(
+            top: -120,
+            right: -100,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    activeSlide.accent.withValues(alpha: 0.14),
+                    activeSlide.accent.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -130,
+            left: -100,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    activeSlide.secondaryAccent.withValues(alpha: 0.12),
+                    activeSlide.secondaryAccent.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // ── Konten Utama ───────────────────────────────────────────────────
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: FadeTransition(
+                  opacity: _fadeAnim,
+                  child: Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.cyan.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppColors.cyan.withValues(alpha: 0.25),
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              AppIcons.local_pharmacy_rounded,
-                              size: 15,
-                              color: AppColors.cyan,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Pengenalan Aplikasi',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.cyan,
-                              ),
-                            ),
-                          ],
+                      _buildTopBar(),
+                      Expanded(
+                        child: PageView.builder(
+                          controller: _pageController,
+                          itemCount: _slides.length,
+                          onPageChanged: (index) {
+                            setState(() => _currentPage = index);
+                          },
+                          itemBuilder: (context, index) {
+                            return _IntroSlidePage(
+                              data: _slides[index],
+                              isActive: index == _currentPage,
+                            );
+                          },
                         ),
                       ),
+                      _buildBottomControls(),
                     ],
                   ),
                 ),
-
-                // ── Konten Scrollable ──────────────────────────────────────
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                    child: FadeTransition(
-                      opacity: _fadeAnim,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // ── Hero Speech Bubble + Maskot Logo ─────────────
-                          ScaleTransition(
-                            scale: _popAnim,
-                            child: _buildMascotHeader(),
-                          ),
-
-                          const SizedBox(height: 20),
-
-                          // ── Deskripsi & Fungsi Aplikasi ──────────────────
-                          _buildDescriptionCard(),
-
-                          const SizedBox(height: 14),
-
-                          // ── Cara Kerja Aplikasi ──────────────────────────
-                          _buildHowItWorksCard(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // ── Tombol LANJUTKAN Pinned di Bawah ───────────────────────
-                _buildBottomContinueBar(),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMascotHeader() {
-    return Column(
-      children: [
-        // Speech bubble ala Duolingo dengan penunjuk ke bawah
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border, width: 1.5),
-                boxShadow: AppShadows.card,
-              ),
-              child: const Column(
-                children: [
-                  Text(
-                    'Hai! Aku ApoteKita!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Asisten apotek digital untuk kesehatanmu',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            CustomPaint(
-              size: const Size(18, 10),
-              painter: _BubbleTailPainter(
-                fillColor: AppColors.surface,
-                borderColor: AppColors.border,
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 8),
-
-        // Maskot/Logo dengan bayangan oval lembut di bawah
-        Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Container(
-              width: 94,
-              height: 18,
-              margin: const EdgeInsets.only(bottom: 2),
-              decoration: BoxDecoration(
-                color: AppColors.cyan.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: ApoteKitaLogo(size: 72, showText: false),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDescriptionCard() {
-    const features = [
-      (
-        icon: AppIcons.medical_information_rounded,
-        color: AppColors.cyan,
-        title: 'Katalog Obat, Cek Interaksi & Alergi',
-        desc:
-            'Cari obat sesuai keluhan, cek potensi interaksi antar obat, dan dapatkan peringatan alergi otomatis.',
-      ),
-      (
-        icon: AppIcons.chat_bubble_rounded,
-        color: AppColors.green,
-        title: 'Konsultasi & Tebus Resep Apoteker',
-        desc:
-            'Chat real-time dengan apoteker serta unggah foto resep dokter untuk divalidasi dengan aman.',
-      ),
-      (
-        icon: AppIcons.receipt_long_rounded,
-        color: AppColors.orange,
-        title: 'Pesan Obat, Pengingat & Struk PDF',
-        desc:
-            'Checkout stok real-time, atur pengingat jadwal minum obat, dan unduh struk transaksi kapan saja.',
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Apa itu ApoteKita?',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'ApoteKita adalah aplikasi apotek digital yang memudahkan Anda mencari informasi obat terpercaya, berkonsultasi dengan apoteker, hingga memesan obat secara aman dalam satu aplikasi.',
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.45,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 14),
-          ...features.map((item) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: item.color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(item.icon, size: 18, color: item.color),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.desc,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
         ],
       ),
     );
   }
 
-  Widget _buildHowItWorksCard() {
-    const steps = [
-      (
-        step: '1',
-        title: 'Masuk Akun atau Mode Tamu',
-        desc:
-            'Login memakai Email, Google, atau Nomor HP, lalu lengkapi data alergi obat di profil Anda.',
-      ),
-      (
-        step: '2',
-        title: 'Pilih Obat atau Unggah Resep',
-        desc:
-            'Telusuri katalog, cek keamanan interaksi & alergi, atau ajukan foto resep ke apoteker.',
-      ),
-      (
-        step: '3',
-        title: 'Checkout & Pantau Real-Time',
-        desc:
-            'Pilih ambil di apotek atau antar ke alamat, bayar, pantau status pesanan, dan unduh struk PDF.',
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTopBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
+      child: Row(
         children: [
-          const Row(
-            children: [
-              Icon(
-                AppIcons.lightbulb_outline_rounded,
-                size: 18,
-                color: AppColors.cyan,
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Cara Kerja Aplikasi',
+          const ApoteKitaLogo(size: 24, showText: false),
+          const SizedBox(width: 8),
+          const Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Apote',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: AppColors.brandGreen,
+                    letterSpacing: -0.3,
                   ),
                 ),
-              ),
-            ],
+                TextSpan(
+                  text: 'Kita',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.cyan,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          ...List.generate(steps.length, (index) {
-            final item = steps[index];
-            final isLast = index == steps.length - 1;
-            return Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      item.step,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
+          const Spacer(),
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 220),
+            opacity: _isLastPage ? 0.0 : 1.0,
+            child: IgnorePointer(
+              ignoring: _isLastPage,
+              child: TextButton(
+                key: const Key('intro_skip_button'),
+                onPressed: _completeIntro,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.desc,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
+                ),
+                child: const Text('Lewati'),
               ),
-            );
-          }),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildBottomContinueBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xFF52BA14),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Material(
-              color: AppColors.brandGreen,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                key: const Key('intro_continue_button'),
-                onTap: _handleContinue,
-                child: const Center(
-                  child: Text(
-                    'LANJUTKAN',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+  Widget _buildBottomControls() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Indikator slide modern (expanding pill dot)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_slides.length, (index) {
+              final isActive = index == _currentPage;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: isActive ? 26 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  gradient: isActive ? AppColors.brandGradient : null,
+                  color: isActive ? null : AppColors.border,
+                  borderRadius: BorderRadius.circular(999),
                 ),
+              );
+            }),
+          ),
+          const SizedBox(height: 22),
+
+          // Tombol aksi utama flat & modern
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              key: const Key('intro_continue_button'),
+              onPressed: _handlePrimaryAction,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.brandGreen,
+                foregroundColor: AppColors.textPrimary,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.1,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_isLastPage ? 'Mulai Sekarang' : 'Lanjut'),
+                  const SizedBox(width: 8),
+                  const Icon(AppIcons.arrow_forward_rounded, size: 19),
+                ],
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IntroSlidePage extends StatelessWidget {
+  final _IntroSlideData data;
+  final bool isActive;
+
+  const _IntroSlidePage({
+    required this.data,
+    required this.isActive,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Visual Hero Stage ──────────────────────────────────────────
+            AnimatedScale(
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutCubic,
+              scale: isActive ? 1.0 : 0.94,
+              child: _SlideHeroVisual(data: data),
+            ),
+            const SizedBox(height: 28),
+
+            // ── Eyebrow Chip ───────────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: data.accent.withValues(alpha: 0.11),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                data.eyebrow,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: data.accent == AppColors.brandGreen
+                      ? AppColors.cyan
+                      : data.accent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ── Judul ──────────────────────────────────────────────────────
+            Text(
+              data.title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                height: 1.2,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // ── Deskripsi Singkat ──────────────────────────────────────────
+            Text(
+              data.subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BubbleTailPainter extends CustomPainter {
-  final Color fillColor;
-  final Color borderColor;
+class _SlideHeroVisual extends StatelessWidget {
+  final _IntroSlideData data;
 
-  const _BubbleTailPainter({
-    required this.fillColor,
-    required this.borderColor,
+  const _SlideHeroVisual({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeIconColor = data.accent == AppColors.brandGreen
+        ? AppColors.cyan
+        : data.accent;
+
+    return Container(
+      width: double.infinity,
+      height: 228,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: LinearGradient(
+          colors: [
+            data.accent.withValues(alpha: 0.09),
+            data.secondaryAccent.withValues(alpha: 0.06),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: data.accent.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Cincin dekoratif lembut
+          Container(
+            width: 158,
+            height: 158,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.surface.withValues(alpha: 0.75),
+                width: 1.6,
+              ),
+            ),
+          ),
+
+          // Medallion utama di tengah
+          Container(
+            width: 112,
+            height: 112,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.65),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: data.accent.withValues(alpha: 0.14),
+                  blurRadius: 24,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: data.useBrandLogo
+                ? const ApoteKitaLogo(size: 58, showText: false)
+                : Icon(
+                    data.heroIcon,
+                    size: 50,
+                    color: badgeIconColor,
+                  ),
+          ),
+
+          // Chip melayang kiri atas
+          Positioned(
+            top: 18,
+            left: 16,
+            child: _FloatingFeaturePill(
+              icon: data.topChipIcon,
+              label: data.topChipLabel,
+              color: badgeIconColor,
+            ),
+          ),
+
+          // Chip melayang kanan bawah
+          Positioned(
+            bottom: 18,
+            right: 16,
+            child: _FloatingFeaturePill(
+              icon: data.bottomChipIcon,
+              label: data.bottomChipLabel,
+              color: data.secondaryAccent == AppColors.brandGreen
+                  ? AppColors.cyan
+                  : data.secondaryAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingFeaturePill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _FloatingFeaturePill({
+    required this.icon,
+    required this.label,
+    required this.color,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final fillPath = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0)
-      ..close();
-
-    final borderPath = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0);
-
-    canvas.drawPath(
-      fillPath,
-      Paint()
-        ..color = fillColor
-        ..style = PaintingStyle.fill,
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
     );
-
-    canvas.drawPath(
-      borderPath,
-      Paint()
-        ..color = borderColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) {
-    return oldDelegate.fillColor != fillColor ||
-        oldDelegate.borderColor != borderColor;
   }
 }

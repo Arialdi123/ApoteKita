@@ -130,14 +130,6 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
-  void _fillDemoRole(String email) {
-    setState(() {
-      _emailController.text = email;
-      _passwordController.text = '123456';
-    });
-    _handleEmailLogin();
-  }
-
   // ─── Login dengan Google ──────────────────────────────────────────────────
   Future<void> _handleGoogleSignIn() async {
     FocusScope.of(context).unfocus();
@@ -152,7 +144,6 @@ class _LoginScreenState extends State<LoginScreen>
     setState(() => _isLoading = false);
 
     if (result.success) {
-      final role = result.user?.role ?? UserRole.user;
       AppFeedback.showSuccess(
         context,
         'Berhasil masuk sebagai ${result.user?.name ?? "Pengguna"}',
@@ -259,11 +250,6 @@ class _LoginScreenState extends State<LoginScreen>
 
                         // ── Card Form Utama ─────────────────────────────────
                         _buildFormCard(),
-
-                        const SizedBox(height: 16),
-
-                        // ── Akses Cepat 4 Role ──────────────────────────────
-                        _buildQuickRoleSelector(),
 
                         const SizedBox(height: 20),
 
@@ -468,58 +454,6 @@ class _LoginScreenState extends State<LoginScreen>
             label: 'Masuk',
             isLoading: false,
             onPressed: _handleEmailLogin,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickRoleSelector() {
-    final roles = [
-      ('Pengguna', 'user@apotekkita.com', AppColors.green),
-      ('Apoteker', 'apoteker@apotekkita.com', AppColors.cyan),
-      ('Pegawai', 'pegawai@apotekkita.com', AppColors.cyan),
-      ('Admin', 'admin@apotekkita.com', AppColors.textPrimary),
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Masuk Cepat Sesuai Role (Password: 123456)',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: roles.map((r) {
-              return ActionChip(
-                backgroundColor: r.$3.withValues(alpha: 0.1),
-                side: BorderSide(color: r.$3.withValues(alpha: 0.3)),
-                label: Text(
-                  r.$1,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: r.$3,
-                  ),
-                ),
-                onPressed: () => _fillDemoRole(r.$2),
-              );
-            }).toList(),
           ),
         ],
       ),

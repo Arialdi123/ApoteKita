@@ -247,8 +247,9 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // ─── Validators ───────────────────────────────────────────────────────────
   String? _validateName(String? val) {
-    if (val == null || val.trim().isEmpty)
+    if (val == null || val.trim().isEmpty) {
       return 'Nama lengkap tidak boleh kosong.';
+    }
     if (val.trim().length < 2) return 'Nama minimal 2 karakter.';
     return null;
   }
@@ -261,8 +262,9 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   String? _validatePhone(String? val) {
-    if (val == null || val.trim().isEmpty)
+    if (val == null || val.trim().isEmpty) {
       return 'Nomor HP tidak boleh kosong.';
+    }
     final cleaned = val.replaceAll(RegExp(r'[\s\-]'), '');
     if (cleaned.length < 9 || cleaned.length > 15) {
       return 'Nomor HP tidak valid (9-15 digit).';
@@ -277,10 +279,12 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   String? _validateConfirmPassword(String? val) {
-    if (val == null || val.isEmpty)
+    if (val == null || val.isEmpty) {
       return 'Konfirmasi password tidak boleh kosong.';
-    if (val != _passwordController.text)
+    }
+    if (val != _passwordController.text) {
       return 'Konfirmasi password tidak cocok.';
+    }
     return null;
   }
 

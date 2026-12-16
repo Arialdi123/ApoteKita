@@ -167,7 +167,7 @@ class _GradientButtonState extends State<GradientButton>
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
+                    valueColor: AlwaysStoppedAnimation<Color>(
                       AppColors.textPrimary,
                     ),
                   ),

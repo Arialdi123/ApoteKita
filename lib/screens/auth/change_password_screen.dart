@@ -126,8 +126,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen>
   }
 
   String? _validateConfirmPassword(String? val) {
-    if (val == null || val.isEmpty)
+    if (val == null || val.isEmpty) {
       return 'Konfirmasi password tidak boleh kosong.';
+    }
     if (val != _newPasswordController.text) return 'Password tidak sama.';
     return null;
   }

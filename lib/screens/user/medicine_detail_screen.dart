@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/medicine.dart';
@@ -79,15 +80,24 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
 
   void _handleAddToCart() {
     if (_medicine == null) return;
+    _showQuantityPickerSheet(_medicine!, isBuyNow: false);
+  }
 
-    final result = CartService().addToCart(_medicine!);
+  void _ensureItemSelectedForCheckout(String medicineId) {
+    final cart = CartService();
+    final idx = cart.items.indexWhere((item) => item.medicineId == medicineId);
+    if (idx != -1 && !cart.items[idx].isSelected) {
+      cart.toggleItemSelection(medicineId);
+    }
+  }
 
+  void _showCartFeedback(String message, {required bool success}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             Icon(
-              result.success
+              success
                   ? AppIcons.check_circle_rounded
                   : AppIcons.error_outline_rounded,
               color: Colors.white,
@@ -96,16 +106,448 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                result.message,
+                message,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
-        backgroundColor: result.success ? AppColors.green : AppColors.error,
+        backgroundColor: success ? AppColors.green : AppColors.error,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 2),
+        action: success
+            ? SnackBarAction(
+                label: 'Lihat',
+                textColor: Colors.white,
+                onPressed: () {
+                  Navigator.of(context).pushNamed(AppRoutes.cart);
+                },
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _showQuantityPickerSheet(
+    Medicine med, {
+    required bool isBuyNow,
+  }) async {
+    final cartService = CartService();
+    final existingQty = cartService.getItemQuantity(med.id);
+    final maxAddable = med.stock - existingQty;
+    int selectedQty = 1;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final canDecrease = selectedQty > 1;
+          final canIncrease = selectedQty < maxAddable;
+          final subtotal = med.price * selectedQty;
+
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                20 + MediaQuery.viewInsetsOf(sheetCtx).bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Drag handle bar
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Header ringkasan produk
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Thumbnail 72x72
+                      Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: AppColors.brandGreen,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          _resolveIcon(med.imageIcon),
+                          size: 36,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              med.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              med.formattedPrice,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.green,
+                              ),
+                            ),
+                            Text(
+                              'per ${med.unit}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.brandGreen
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                existingQty > 0
+                                    ? 'Stok: ${med.stock} • Di keranjang: $existingQty'
+                                    : 'Stok: ${med.stock}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                        icon: const Icon(
+                          AppIcons.close_rounded,
+                          size: 22,
+                          color: AppColors.textSecondary,
+                        ),
+                        tooltip: 'Tutup',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Divider(height: 1, color: AppColors.border),
+                  const SizedBox(height: 18),
+
+                  if (maxAddable <= 0) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.warning.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            AppIcons.info_outline_rounded,
+                            color: AppColors.warning,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Jumlah di keranjang sudah mencapai batas stok (${med.stock} ${med.unit}).',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (isBuyNow) {
+                            _ensureItemSelectedForCheckout(med.id);
+                          }
+                          Navigator.of(sheetCtx).pop();
+                          if (!mounted) return;
+                          Navigator.of(context).pushNamed(
+                            isBuyNow ? AppRoutes.checkout : AppRoutes.cart,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.brandGreen,
+                          foregroundColor: AppColors.textPrimary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: Text(
+                          isBuyNow ? 'Lanjut Checkout' : 'Buka Keranjang',
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    // Pemilih jumlah (ala Shopee)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Jumlah',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Maks. pembelian sesuai stok tersedia',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                key: const Key('qty_decrease_button'),
+                                onTap: canDecrease
+                                    ? () => setSheetState(() => selectedQty--)
+                                    : null,
+                                borderRadius: const BorderRadius.horizontal(
+                                  left: Radius.circular(24),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  child: Icon(
+                                    AppIcons.remove_rounded,
+                                    size: 18,
+                                    color: canDecrease
+                                        ? AppColors.textPrimary
+                                        : AppColors.disabled,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                key: const Key('qty_input_tap'),
+                                onTap: () async {
+                                  final typed = await showDialog<int>(
+                                    context: sheetCtx,
+                                    builder: (_) => _QuantityInputDialog(
+                                      initialQty: selectedQty,
+                                      maxQty: maxAddable,
+                                    ),
+                                  );
+                                  if (typed != null && sheetCtx.mounted) {
+                                    setSheetState(() => selectedQty = typed);
+                                  }
+                                },
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(minWidth: 36),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      '$selectedQty',
+                                      key: const Key('qty_value_text'),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                key: const Key('qty_increase_button'),
+                                onTap: canIncrease
+                                    ? () => setSheetState(() => selectedQty++)
+                                    : null,
+                                borderRadius: const BorderRadius.horizontal(
+                                  right: Radius.circular(24),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  child: Icon(
+                                    AppIcons.add_rounded,
+                                    size: 18,
+                                    color: canIncrease
+                                        ? AppColors.green
+                                        : AppColors.disabled,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Baris Subtotal dinamis
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Subtotal',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          Text(
+                            formatRupiah(subtotal),
+                            key: const Key('qty_subtotal_text'),
+                            style: const TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Satu tombol aksi utama penuh
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        key: const Key('qty_confirm_button'),
+                        onPressed: () {
+                          final result = cartService.addToCart(
+                            med,
+                            quantity: selectedQty,
+                          );
+                          if (!result.success) {
+                            Navigator.of(sheetCtx).pop();
+                            if (!mounted) return;
+                            _showCartFeedback(result.message, success: false);
+                            return;
+                          }
+
+                          if (isBuyNow) {
+                            _ensureItemSelectedForCheckout(med.id);
+                            Navigator.of(sheetCtx).pop();
+                            if (!mounted) return;
+                            Navigator.of(context)
+                                .pushNamed(AppRoutes.checkout);
+                          } else {
+                            Navigator.of(sheetCtx).pop();
+                            if (!mounted) return;
+                            _showCartFeedback(
+                              'Berhasil menambahkan $selectedQty ${med.name} ke keranjang',
+                              success: true,
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.brandGreen,
+                          foregroundColor: AppColors.textPrimary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: Text(
+                          isBuyNow
+                              ? 'Lanjut Checkout ($selectedQty)'
+                              : 'Masukkan Keranjang ($selectedQty)',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -127,12 +569,7 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
       return;
     }
 
-    // Jika belum ada di keranjang, tambahkan
-    if (CartService().getItemQuantity(_medicine!.id) == 0) {
-      CartService().addToCart(_medicine!);
-    }
-
-    Navigator.of(context).pushNamed(AppRoutes.cart);
+    _showQuantityPickerSheet(_medicine!, isBuyNow: true);
   }
 
   @override
@@ -368,88 +805,65 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
             ),
           ],
         ),
-        child: hasStock
-            ? Row(
-                children: [
-                  // Tombol Tambah ke Keranjang
-                  Expanded(
-                    flex: 1,
-                    child: OutlinedButton.icon(
-                      onPressed: _handleAddToCart,
-                      icon: const Icon(
-                        AppIcons.add_shopping_cart_rounded,
-                        size: 20,
-                      ),
-                      label: const Text('Keranjang'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.green,
-                        side: const BorderSide(
-                          color: AppColors.green,
-                          width: 1.5,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Tombol Beli Sekarang
-                  Expanded(
-                    flex: 1,
-                    child: ElevatedButton(
-                      onPressed: _handleBuyNow,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brandGreen,
-                        foregroundColor: AppColors.textPrimary,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: const Text('Beli Sekarang'),
-                    ),
-                  ),
-                ],
-              )
-            : Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(14),
+        child: Row(
+          children: [
+            // Tombol + Keranjang (nonaktif & berubah menjadi "Stok Habis" jika stok 0)
+            Expanded(
+              flex: 1,
+              child: OutlinedButton.icon(
+                onPressed: hasStock ? _handleAddToCart : null,
+                icon: Icon(
+                  hasStock
+                      ? AppIcons.add_shopping_cart_rounded
+                      : AppIcons.inventory_2_outlined,
+                  size: 20,
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      AppIcons.inventory_2_outlined,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Stok Obat Habis',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                label: Text(hasStock ? '+ Keranjang' : 'Stok Habis'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.green,
+                  disabledForegroundColor: AppColors.textSecondary,
+                  side: BorderSide(
+                    color: hasStock ? AppColors.green : AppColors.border,
+                    width: 1.5,
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
+            ),
+            if (hasStock) ...[
+              const SizedBox(width: 12),
+
+              // Tombol Beli Sekarang
+              Expanded(
+                flex: 1,
+                child: ElevatedButton(
+                  onPressed: _handleBuyNow,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brandGreen,
+                    foregroundColor: AppColors.textPrimary,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Beli Sekarang'),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -735,5 +1149,77 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
       default:
         return AppIcons.medication_liquid_rounded;
     }
+  }
+}
+
+class _QuantityInputDialog extends StatefulWidget {
+  final int initialQty;
+  final int maxQty;
+
+  const _QuantityInputDialog({
+    required this.initialQty,
+    required this.maxQty,
+  });
+
+  @override
+  State<_QuantityInputDialog> createState() => _QuantityInputDialogState();
+}
+
+class _QuantityInputDialogState extends State<_QuantityInputDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.initialQty}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = int.tryParse(_controller.text.trim()) ?? widget.initialQty;
+    final clamped = parsed.clamp(1, widget.maxQty);
+    Navigator.of(context).pop(clamped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text(
+        'Masukkan Jumlah',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          hintText: '1 - ${widget.maxQty}',
+          helperText: 'Maksimal ${widget.maxQty} sesuai sisa stok',
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brandGreen,
+            foregroundColor: AppColors.textPrimary,
+            elevation: 0,
+          ),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
   }
 }

@@ -147,8 +147,9 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                           )
                           .toList(),
                       onChanged: (v) {
-                        if (v != null)
+                        if (v != null) {
                           setModalState(() => selectedCategory = v);
+                        }
                       },
                     ),
                     const SizedBox(height: 12),
