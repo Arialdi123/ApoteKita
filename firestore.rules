@@ -41,9 +41,10 @@ service cloud.firestore {
     // ─── 1. Koleksi users ────────────────────────────────────────────────────
     // - User hanya boleh baca/ubah dokumen miliknya sendiri,
     //   dan TIDAK boleh mengubah atau menetapkan field 'role' menjadi selain 'user'.
+    // - Staf (admin, apoteker, pegawai) boleh membaca profil user (mis. cetak struk).
     // - Admin boleh baca, buat, ubah, dan hapus semua dokumen user.
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin() || isApoteker();
+      allow read: if isOwner(userId) || isStaff();
 
       allow create: if isAdmin() || (
         isOwner(userId) &&
@@ -70,7 +71,8 @@ service cloud.firestore {
     // - Semua user yang login boleh membaca katalog obat.
     // - Tulis penuh (create, update semua field, delete) hanya admin.
     // - Apoteker & pegawai hanya boleh mengubah field 'stock' (>= 0).
-    // - User biasa hanya boleh mengurangi field 'stock' saat checkout.
+    // - User biasa hanya boleh mengubah field 'stock' (>= 0) saat checkout
+    //   (berkurang) atau pembatalan pesanan (kembali dalam batas wajar).
     match /medicines/{medicineId} {
       allow read: if true;
 
@@ -88,7 +90,8 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']) &&
           request.resource.data.stock is int &&
           request.resource.data.stock >= 0 &&
-          request.resource.data.stock < resource.data.stock
+          request.resource.data.stock != resource.data.stock &&
+          request.resource.data.stock <= resource.data.stock + 50
         );
     }
 
@@ -110,8 +113,12 @@ service cloud.firestore {
         isSignedIn() && resource.data.userId == request.auth.uid
       );
 
-      allow create: if isSignedIn() &&
-        request.resource.data.userId == request.auth.uid;
+      allow create: if isStaff() || (
+        isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.get('paymentStatus', 'pending') == 'pending' &&
+        request.resource.data.get('orderStatus', 'pending') in ['pending', 'needsProcessing']
+      );
 
       allow update: if isAdmin() ||
         (
@@ -135,15 +142,15 @@ service cloud.firestore {
         return changed.hasOnly(['orderStatus', 'paymentStatus', 'problemReport', 'paymentProofBase64', 'paymentProofNote', 'paymentProofUploadedAt']) &&
           (
             !statusChanged ||
-            (request.resource.data.orderStatus == 'cancelled' && resource.data.orderStatus != 'completed') ||
-            request.resource.data.orderStatus == 'completed' ||
-            request.resource.data.orderStatus == 'waitingConfirmation' ||
-            request.resource.data.orderStatus == 'reported' ||
-            (request.resource.data.orderStatus == 'processing' && request.resource.data.paymentStatus == 'paid')
+            (request.resource.data.orderStatus == 'cancelled' && resource.data.orderStatus in ['pending', 'waitingConfirmation', 'needsProcessing', 'processing']) ||
+            (request.resource.data.orderStatus == 'completed' && resource.data.orderStatus in ['ready', 'shipping']) ||
+            (request.resource.data.orderStatus == 'waitingConfirmation' && resource.data.orderStatus == 'pending' && request.resource.data.get('paymentProofBase64', '') != '') ||
+            (request.resource.data.orderStatus == 'reported' && changed.hasAny(['problemReport'])) ||
+            (request.resource.data.orderStatus in ['needsProcessing', 'processing'] && request.resource.data.paymentStatus == 'paid' && resource.data.orderStatus in ['pending', 'waitingConfirmation'])
           ) &&
           (
             !paymentChanged ||
-            request.resource.data.paymentStatus == 'paid'
+            request.resource.data.paymentStatus in ['paid', 'failed']
           );
       }
     }
@@ -188,7 +195,9 @@ service cloud.firestore {
       allow update: if isApoteker() || isAdmin() || (
         isSignedIn() &&
         resource.data.userId == request.auth.uid &&
-        request.resource.data.userId == resource.data.userId
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['messages', 'updatedAt', 'isResolved'])
       );
 
       allow delete: if isAdmin();
@@ -220,7 +229,15 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         request.resource.data.keys().hasAll(['userId', 'title', 'body', 'type', 'isRead', 'createdAt']) &&
         request.resource.data.userId is string &&
-        request.resource.data.isRead is bool;
+        request.resource.data.isRead is bool &&
+        (
+          isStaff() ||
+          request.resource.data.userId == request.auth.uid ||
+          (
+            request.resource.data.type == 'low_stock' &&
+            exists(/databases/$(database)/documents/staff_recipients/$(request.resource.data.userId))
+          )
+        );
 
       allow update: if isSignedIn() &&
         resource.data.userId == request.auth.uid &&

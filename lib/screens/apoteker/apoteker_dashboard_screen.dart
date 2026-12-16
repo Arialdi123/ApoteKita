@@ -935,65 +935,69 @@ class _ApotekerResepChatTabState extends State<_ApotekerResepChatTab>
                   itemBuilder: (context, index) {
                     final t = consultService.threads[index];
                     final last = t.lastMessage;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Material(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: AppColors.green.withValues(
-                            alpha: 0.12,
-                          ),
-                          child: const Icon(
-                            AppIcons.person_rounded,
-                            color: AppColors.green,
-                          ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: AppColors.border),
                         ),
-                        title: Text(
-                          '${t.userName} — ${t.topic}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.green.withValues(
+                              alpha: 0.12,
+                            ),
+                            child: const Icon(
+                              AppIcons.person_rounded,
+                              color: AppColors.green,
+                            ),
                           ),
-                        ),
-                        subtitle: Builder(
-                          builder: (_) {
-                            final patient = AuthService().getUserByIdSync(t.userId);
-                            final allergyInfo = (patient != null &&
-                                    patient.allergies.isNotEmpty)
-                                ? 'Alergi: ${patient.allergies.join(', ')} • '
-                                : '';
-                            return Text(
-                              '$allergyInfo${last?.text ?? ''}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
+                          title: Text(
+                            '${t.userName} — ${t.topic}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Builder(
+                            builder: (_) {
+                              final patient =
+                                  AuthService().getUserByIdSync(t.userId);
+                              final allergyInfo = (patient != null &&
+                                      patient.allergies.isNotEmpty)
+                                  ? 'Alergi: ${patient.allergies.join(', ')} • '
+                                  : '';
+                              return Text(
+                                '$allergyInfo${last?.text ?? ''}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              );
+                            },
+                          ),
+                          trailing: Icon(
+                            t.isResolved
+                                ? AppIcons.check_circle_rounded
+                                : AppIcons.mark_chat_unread_rounded,
+                            color: t.isResolved
+                                ? AppColors.green
+                                : AppColors.cyan,
+                          ),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ConsultationChatScreen(
+                                  threadId: t.id,
+                                  senderRole: 'apoteker',
+                                ),
+                              ),
                             );
                           },
                         ),
-                        trailing: Icon(
-                          t.isResolved
-                              ? AppIcons.check_circle_rounded
-                              : AppIcons.mark_chat_unread_rounded,
-                          color: t.isResolved
-                              ? AppColors.green
-                              : AppColors.cyan,
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ConsultationChatScreen(
-                                threadId: t.id,
-                                senderRole: 'apoteker',
-                              ),
-                            ),
-                          );
-                        },
                       ),
                     );
                   },

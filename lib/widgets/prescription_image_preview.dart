@@ -53,8 +53,28 @@ class PrescriptionImagePreview extends StatelessWidget {
                     maxScale: 5.0,
                     child: Center(
                       child: bytes != null
-                          ? Image.memory(bytes, fit: BoxFit.contain)
-                          : Image.network(url!, fit: BoxFit.contain),
+                          ? Image.memory(
+                              bytes,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Center(
+                                child: Icon(
+                                  AppIcons.broken_image_outlined,
+                                  color: Colors.white70,
+                                  size: 48,
+                                ),
+                              ),
+                            )
+                          : Image.network(
+                              url!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Center(
+                                child: Icon(
+                                  AppIcons.broken_image_outlined,
+                                  color: Colors.white70,
+                                  size: 48,
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                   Positioned(
@@ -130,7 +150,17 @@ class PrescriptionImagePreview extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (bytes != null)
-              Image.memory(bytes, fit: BoxFit.cover)
+              Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Icon(
+                    AppIcons.broken_image_outlined,
+                    color: AppColors.textHint,
+                    size: 32,
+                  ),
+                ),
+              )
             else
               Image.network(
                 url!,

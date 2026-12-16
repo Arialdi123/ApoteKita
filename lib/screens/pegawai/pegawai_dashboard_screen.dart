@@ -91,7 +91,11 @@ class _PegawaiOverviewTab extends StatelessWidget {
             )
             .length;
         final needPack = orders
-            .where((o) => o.orderStatus == OrderStatus.processing)
+            .where(
+              (o) =>
+                  o.orderStatus == OrderStatus.needsProcessing ||
+                  o.orderStatus == OrderStatus.processing,
+            )
             .length;
         final readyOrShip = orders
             .where(
@@ -325,10 +329,12 @@ class _PegawaiOrdersTabState extends State<_PegawaiOrdersTab> {
         final filtered = orderService.orders.where((o) {
           switch (_filterIdx) {
             case 1:
-              return o.paymentStatus == PaymentStatus.pending &&
+              return (o.paymentStatus == PaymentStatus.pending ||
+                      o.orderStatus == OrderStatus.waitingConfirmation) &&
                   o.orderStatus != OrderStatus.cancelled;
             case 2:
-              return o.orderStatus == OrderStatus.processing;
+              return o.orderStatus == OrderStatus.needsProcessing ||
+                  o.orderStatus == OrderStatus.processing;
             case 3:
               return o.orderStatus == OrderStatus.ready ||
                   o.orderStatus == OrderStatus.shipping;
@@ -580,7 +586,28 @@ class _StaffOrderActionCard extends StatelessWidget {
                     icon: const Icon(AppIcons.verified_rounded, size: 16),
                     label: const Text('Verifikasi Lunas'),
                   ),
-                if (order.orderStatus == OrderStatus.processing)
+                if (order.orderStatus == OrderStatus.needsProcessing)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.green,
+                      foregroundColor: AppColors.textPrimary,
+                      minimumSize: const Size(0, 40),
+                    ),
+                    onPressed: () {
+                      orderService.updateOrderStatus(
+                        order.id,
+                        OrderStatus.processing,
+                      );
+                      AppFeedback.showSuccess(
+                        context,
+                        'Pesanan ${order.id} mulai diproses.',
+                      );
+                    },
+                    icon: const Icon(AppIcons.autorenew_rounded, size: 16),
+                    label: const Text('Proses Pesanan'),
+                  ),
+                if (order.orderStatus == OrderStatus.needsProcessing ||
+                    order.orderStatus == OrderStatus.processing)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.cyan,

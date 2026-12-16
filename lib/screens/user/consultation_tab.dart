@@ -207,14 +207,16 @@ class _UserChatListSection extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final t = threads[index];
                     final last = t.lastMessage;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Material(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 8,
@@ -293,7 +295,8 @@ class _UserChatListSection extends StatelessWidget {
                           );
                         },
                       ),
-                    );
+                    ),
+                  );
                   },
                 ),
         );

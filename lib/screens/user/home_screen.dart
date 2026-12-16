@@ -484,15 +484,20 @@ class _BerandaTabState extends State<_BerandaTab> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-        if (onSeeAll != null)
+        if (onSeeAll != null) ...[
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: onSeeAll,
             child: const Text(
@@ -504,6 +509,7 @@ class _BerandaTabState extends State<_BerandaTab> {
               ),
             ),
           ),
+        ],
       ],
     );
   }
@@ -760,7 +766,6 @@ class _ProfilTab extends StatelessWidget {
   Widget _buildMenuCard(BuildContext context, {required bool isGuest}) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -770,7 +775,11 @@ class _ProfilTab extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
         children: [
           if (!isGuest) ...[
             _buildMenuItem(
@@ -829,6 +838,7 @@ class _ProfilTab extends StatelessWidget {
             ),
           ],
         ],
+        ),
       ),
     );
   }

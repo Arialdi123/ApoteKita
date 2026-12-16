@@ -22,6 +22,7 @@ import 'package:apotek_kita/screens/pegawai/pegawai_dashboard_screen.dart';
 import 'package:apotek_kita/screens/user/cart_screen.dart';
 import 'package:apotek_kita/screens/user/checkout_screen.dart';
 import 'package:apotek_kita/screens/user/education_screen.dart';
+import 'package:apotek_kita/screens/user/home_screen.dart';
 import 'package:apotek_kita/screens/user/medicine_detail_screen.dart';
 import 'package:apotek_kita/screens/user/order_detail_screen.dart';
 import 'package:apotek_kita/screens/user/orders_screen.dart';
@@ -1370,6 +1371,267 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Pesanan & Stok'));
       await tester.pumpAndSettle();
       expect(find.text('Unduh Struk'), findsWidgets);
+      await tester.runAsync(() => auth.logout());
+    });
+  });
+
+  group('Priority 1 Fixes: Orders Flow, Filters & Deactivated User Guard', () {
+    testWidgets(
+        'OrdersScreen filters include needsProcessing, waitingConfirmation, and reported statuses',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final med = MedicineService().getMedicineByIdSync('med-001')!;
+
+      await tester.runAsync(
+        () => auth.login(email: 'user@apotekkita.com', password: '123456'),
+      );
+
+      final codOrder = await tester.runAsync(
+        () => orderService.createOrderAtomic(
+          userId: 'dev-001',
+          items: [CartItem.fromMedicine(med, quantity: 1)],
+          pickupMethod: PickupMethod.pickup,
+          paymentMethod: PaymentMethod.cod,
+        ),
+      );
+      expect(codOrder!.orderStatus, OrderStatus.needsProcessing);
+
+      final proofOrder = await tester.runAsync(
+        () => orderService.createOrderAtomic(
+          userId: 'dev-001',
+          items: [CartItem.fromMedicine(med, quantity: 1)],
+          pickupMethod: PickupMethod.pickup,
+          paymentMethod: PaymentMethod.qris,
+        ),
+      );
+      orderService.uploadPaymentProof(proofOrder!.id, proofBase64: 'AA==');
+      expect(proofOrder.orderStatus, OrderStatus.waitingConfirmation);
+
+      final problemOrder = await tester.runAsync(
+        () => orderService.createOrderAtomic(
+          userId: 'dev-001',
+          items: [CartItem.fromMedicine(med, quantity: 1)],
+          pickupMethod: PickupMethod.pickup,
+          paymentMethod: PaymentMethod.bankTransfer,
+        ),
+      );
+      orderService.reportProblem(
+        problemOrder!.id,
+        category: 'Obat Kurang',
+        description: 'Uji laporan',
+      );
+      expect(problemOrder.orderStatus, OrderStatus.reported);
+
+      await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Filter 'Diproses' menampilkan needsProcessing
+      await tester.tap(find.text('Diproses'));
+      await tester.pumpAndSettle();
+      expect(find.text(codOrder.id), findsOneWidget);
+
+      // 2. Filter 'Menunggu Bayar' menampilkan waitingConfirmation
+      await tester.tap(find.text('Menunggu Bayar'));
+      await tester.pumpAndSettle();
+      expect(find.text(proofOrder.id), findsOneWidget);
+
+      // 3. Filter 'Bermasalah' menampilkan reported (geser bar filter ke kanan dulu)
+      await tester.drag(find.byType(ListView).first, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bermasalah'));
+      await tester.pumpAndSettle();
+      expect(find.text(problemOrder.id), findsOneWidget);
+
+      await tester.runAsync(() => auth.logout());
+    });
+
+    testWidgets(
+        'PegawaiDashboardScreen can process needsProcessing orders through completion',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final med = MedicineService().getMedicineByIdSync('med-001')!;
+
+      await tester.runAsync(
+        () => auth.login(email: 'user@apotekkita.com', password: '123456'),
+      );
+      final codOrder = await tester.runAsync(
+        () => orderService.createOrderAtomic(
+          userId: 'dev-001',
+          items: [CartItem.fromMedicine(med, quantity: 1)],
+          pickupMethod: PickupMethod.pickup,
+          paymentMethod: PaymentMethod.cod,
+        ),
+      );
+      expect(codOrder!.orderStatus, OrderStatus.needsProcessing);
+      await tester.runAsync(() => auth.logout());
+
+      await tester.runAsync(
+        () => auth.login(email: 'pegawai@apotekkita.com', password: '123456'),
+      );
+
+      await tester.pumpWidget(const MaterialApp(home: PegawaiDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('Pesanan'));
+      await tester.pumpAndSettle();
+
+      // Buka filter Diproses (menampung needsProcessing + processing)
+      await tester.tap(find.text('Diproses'));
+      await tester.pumpAndSettle();
+      expect(find.text(codOrder.id), findsOneWidget);
+      expect(find.text('Proses Pesanan'), findsWidgets);
+      expect(find.text('Siap Diambil'), findsWidgets);
+
+      // Tap Proses Pesanan pada order terbaru (urutan paling atas)
+      await tester.tap(find.text('Proses Pesanan').first);
+      await tester.pumpAndSettle();
+      expect(
+        orderService.getOrderById(codOrder.id)?.orderStatus,
+        OrderStatus.processing,
+      );
+
+      await tester.runAsync(() => auth.logout());
+    });
+
+    test('Deactivated user cannot log in and active user profile retains address',
+        () async {
+      final auth = AuthService();
+      final reg = await auth.register(
+        name: 'Akun Uji Aktif',
+        email: 'uji_active_guard@apotekkita.com',
+        phone: '081234567899',
+        password: 'password123',
+      );
+      expect(reg.success, isTrue);
+      final userId = reg.user!.id;
+
+      await auth.updateCurrentUserProfile(
+        name: 'Akun Uji Aktif',
+        phone: '081234567899',
+        address: 'Jl. Diponegoro No. 5',
+      );
+      expect(auth.currentUser?.address, 'Jl. Diponegoro No. 5');
+      await auth.logout();
+
+      // Admin menonaktifkan user
+      await auth.login(email: 'admin@apotekkita.com', password: '123456');
+      final toggledOff = await auth.toggleUserActive(userId, false);
+      expect(toggledOff, isTrue);
+      await auth.logout();
+
+      // User nonaktif gagal login
+      final blocked = await auth.login(
+        email: 'uji_active_guard@apotekkita.com',
+        password: 'password123',
+      );
+      expect(blocked.success, isFalse);
+      expect(blocked.message, contains('dinonaktifkan'));
+
+      // Admin mengaktifkan kembali -> bisa login & alamat tetap tersimpan
+      await auth.login(email: 'admin@apotekkita.com', password: '123456');
+      await auth.toggleUserActive(userId, true);
+      await auth.logout();
+
+      final allowed = await auth.login(
+        email: 'uji_active_guard@apotekkita.com',
+        password: 'password123',
+      );
+      expect(allowed.success, isTrue);
+      expect(allowed.user?.address, 'Jl. Diponegoro No. 5');
+      await auth.logout();
+
+      // Bersihkan akun uji
+      await auth.login(email: 'admin@apotekkita.com', password: '123456');
+      await auth.deleteManagedUser(userId);
+      await auth.logout();
+    });
+  });
+
+  group('Priority 2 Fixes: Narrow 360x640 Layout & Material ListTile', () {
+    testWidgets(
+        'HomeScreen, OrdersScreen, OrderDetailScreen, Admin Pengguna, and Apoteker Chat render cleanly at 360x640',
+        (WidgetTester tester) async {
+      final auth = AuthService();
+      final orderService = OrderService();
+      final med = MedicineService().getMedicineByIdSync('med-001')!;
+
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.runAsync(
+        () => auth.login(email: 'user@apotekkita.com', password: '123456'),
+      );
+
+      final order = await tester.runAsync(
+        () => orderService.createOrderAtomic(
+          userId: 'dev-001',
+          items: [CartItem.fromMedicine(med, quantity: 1)],
+          pickupMethod: PickupMethod.delivery,
+          deliveryAddress: 'Jl. Uji Sempit No. 360, Medan',
+          paymentMethod: PaymentMethod.qris,
+        ),
+      );
+      final validPngBase64 = base64Encode(
+        img.encodePng(img.Image(width: 4, height: 4)),
+      );
+      orderService.uploadPaymentProof(order!.id, proofBase64: validPngBase64);
+
+      // 1. HomeScreen + tab Profil (cek _buildSectionTitle & Material ListTile)
+      await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Profil & Alamat'), findsOneWidget);
+
+      // 2. OrdersScreen + OrderCard pada 360px
+      await tester.pumpWidget(const MaterialApp(home: OrdersScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text(order.id), findsWidgets);
+
+      // 3. OrderDetailScreen pada 360px (status 'Menunggu Konfirmasi')
+      await tester.pumpWidget(
+        MaterialApp(home: OrderDetailScreen(orderId: order.id)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(order.id), findsWidgets);
+      await tester.runAsync(() => auth.logout());
+
+      // 4. AdminDashboardScreen tab Pengguna pada 360px
+      await tester.runAsync(
+        () => auth.login(email: 'admin@apotekkita.com', password: '123456'),
+      );
+      await tester.pumpWidget(const MaterialApp(home: AdminDashboardScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Pengguna'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tambah Akun'), findsOneWidget);
+      await tester.runAsync(() => auth.logout());
+
+      // 5. ApotekerDashboardScreen subtab Chat Pasien pada 360px
+      await tester.runAsync(
+        () => auth.login(email: 'apoteker@apotekkita.com', password: '123456'),
+      );
+      await tester.runAsync(
+        () => ConsultationService().createThread(
+          userId: 'dev-001',
+          userName: 'User Uji Chat Panjang Sekali',
+          topic: 'Konsultasi Interaksi Obat',
+          firstMessage: 'Halo apoteker, mau tanya dosis.',
+        ),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: ApotekerDashboardScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Resep & Chat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chat Pasien'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('User Uji Chat Panjang Sekali'), findsOneWidget);
       await tester.runAsync(() => auth.logout());
     });
   });
