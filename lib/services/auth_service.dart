@@ -293,6 +293,10 @@ class AuthService extends ChangeNotifier {
   }) async {
     UserRole resolvedRole = UserRole.user;
     List<String> resolvedAllergies = const [];
+    String resolvedAddress = '';
+    bool resolvedIsActive = true;
+    String resolvedName = name;
+    String resolvedPhone = phone;
 
     final localMatch = _findLocalUserMapByIdOrEmail(id: uid, email: email);
     if (localMatch != null) {
@@ -300,29 +304,53 @@ class AuthService extends ChangeNotifier {
       if (localMatch['allergies'] is List) {
         resolvedAllergies = List<String>.from(localMatch['allergies']);
       }
+      if (localMatch['address'] != null) {
+        resolvedAddress = localMatch['address'].toString();
+      }
+      if (localMatch['isActive'] == false) {
+        resolvedIsActive = false;
+      }
+      if (localMatch['name'] != null &&
+          localMatch['name'].toString().trim().isNotEmpty) {
+        resolvedName = localMatch['name'].toString();
+      }
+      if (localMatch['phone'] != null &&
+          localMatch['phone'].toString().trim().isNotEmpty) {
+        resolvedPhone = localMatch['phone'].toString();
+      }
     }
 
     final ref = _usersRef;
     if (ref != null) {
       try {
         final doc = await ref.doc(uid).get();
+        Map<String, dynamic>? d;
         if (doc.exists && doc.data() != null) {
-          final d = doc.data()!;
-          resolvedRole = UserRoleExtension.fromString(d['role']?.toString());
-          if (d['allergies'] is List) {
-            resolvedAllergies = List<String>.from(d['allergies']);
-          }
+          d = doc.data()!;
         } else if (email.isNotEmpty) {
           final byEmail = await ref
               .where('email', isEqualTo: email.trim().toLowerCase())
               .limit(1)
               .get();
           if (byEmail.docs.isNotEmpty) {
-            final d = byEmail.docs.first.data();
-            resolvedRole = UserRoleExtension.fromString(d['role']?.toString());
-            if (d['allergies'] is List) {
-              resolvedAllergies = List<String>.from(d['allergies']);
-            }
+            d = byEmail.docs.first.data();
+          }
+        }
+
+        if (d != null) {
+          resolvedRole = UserRoleExtension.fromString(d['role']?.toString());
+          if (d['allergies'] is List) {
+            resolvedAllergies = List<String>.from(d['allergies']);
+          }
+          if (d['address'] != null) {
+            resolvedAddress = d['address'].toString();
+          }
+          resolvedIsActive = d['isActive'] != false;
+          if (d['name'] != null && d['name'].toString().trim().isNotEmpty) {
+            resolvedName = d['name'].toString();
+          }
+          if (d['phone'] != null && d['phone'].toString().trim().isNotEmpty) {
+            resolvedPhone = d['phone'].toString();
           }
         }
       } catch (e) {
@@ -332,16 +360,59 @@ class AuthService extends ChangeNotifier {
 
     final user = User(
       id: uid,
-      name: name,
+      name: resolvedName,
       email: email,
-      phone: phone,
+      phone: resolvedPhone,
+      address: resolvedAddress,
       photoUrl: photoUrl,
       role: resolvedRole,
       allergies: resolvedAllergies,
+      isActive: resolvedIsActive,
     );
 
-    _upsertLocalAndFirestoreUser(user);
+    // Jangan tulis ulang ke Firestore jika akun dinonaktifkan oleh Admin
+    if (resolvedIsActive) {
+      await _upsertLocalAndFirestoreUser(user);
+    }
     return user;
+  }
+
+  Future<void> _signOutExternalProvidersQuietly() async {
+    if (_isGoogleSignInInitialized) {
+      try {
+        await GoogleSignIn.instance
+            .signOut()
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    try {
+      await _firebaseAuth?.signOut().timeout(const Duration(seconds: 3));
+    } catch (_) {}
+  }
+
+  Future<AuthResult> _completeExternalSignIn(
+    User user, {
+    String successMessage = 'Login berhasil.',
+  }) async {
+    if (!user.isActive) {
+      await _signOutExternalProvidersQuietly();
+      _currentUser = null;
+      _syncSessionServices(null);
+      notifyListeners();
+      return const AuthResult(
+        success: false,
+        message: 'Akun ini telah dinonaktifkan oleh Admin.',
+      );
+    }
+
+    _currentUser = user;
+    _syncSessionServices(_currentUser);
+    notifyListeners();
+    return AuthResult(
+      success: true,
+      message: successMessage,
+      user: _currentUser,
+    );
   }
 
   Future<void> _upsertLocalAndFirestoreUser(User user, {String? password}) async {
@@ -619,7 +690,7 @@ class AuthService extends ChangeNotifier {
         );
         final fbUser = credential.user;
         if (fbUser != null) {
-          _currentUser = await _resolveAndPersistFirebaseUser(
+          final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
             name: fbUser.displayName ??
                 fbUser.email?.split('@').first ??
@@ -628,13 +699,7 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
-          _syncSessionServices(_currentUser);
-          notifyListeners();
-          return AuthResult(
-            success: true,
-            message: 'Login berhasil.',
-            user: _currentUser,
-          );
+          return _completeExternalSignIn(resolved);
         }
       } on fb_auth.FirebaseAuthException catch (e) {
         return AuthResult(
@@ -751,7 +816,7 @@ class AuthService extends ChangeNotifier {
         final userCredential = await auth.signInWithPopup(googleProvider);
         final fbUser = userCredential.user;
         if (fbUser != null) {
-          _currentUser = await _resolveAndPersistFirebaseUser(
+          final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
             name: fbUser.displayName ??
                 fbUser.email?.split('@').first ??
@@ -760,13 +825,9 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL,
           );
-          _syncSessionServices(_currentUser);
-          notifyListeners();
-
-          return AuthResult(
-            success: true,
-            message: 'Berhasil masuk dengan akun Google.',
-            user: _currentUser,
+          return _completeExternalSignIn(
+            resolved,
+            successMessage: 'Berhasil masuk dengan akun Google.',
           );
         }
 
@@ -817,7 +878,7 @@ class AuthService extends ChangeNotifier {
         final fbUser = userCredential.user;
 
         if (fbUser != null) {
-          _currentUser = await _resolveAndPersistFirebaseUser(
+          final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
             name: fbUser.displayName ??
                 googleUser.displayName ??
@@ -826,31 +887,23 @@ class AuthService extends ChangeNotifier {
             phone: fbUser.phoneNumber ?? '',
             photoUrl: fbUser.photoURL ?? googleUser.photoUrl,
           );
-          _syncSessionServices(_currentUser);
-          notifyListeners();
-
-          return AuthResult(
-            success: true,
-            message: 'Berhasil masuk dengan akun Google.',
-            user: _currentUser,
+          return _completeExternalSignIn(
+            resolved,
+            successMessage: 'Berhasil masuk dengan akun Google.',
           );
         }
       }
 
-      _currentUser = await _resolveAndPersistFirebaseUser(
+      final resolved = await _resolveAndPersistFirebaseUser(
         uid: googleUser.id,
         name: googleUser.displayName ?? 'Pengguna Google',
         email: googleUser.email,
         phone: '',
         photoUrl: googleUser.photoUrl,
       );
-      _syncSessionServices(_currentUser);
-      notifyListeners();
-
-      return AuthResult(
-        success: true,
-        message: 'Berhasil masuk dengan akun Google.',
-        user: _currentUser,
+      return _completeExternalSignIn(
+        resolved,
+        successMessage: 'Berhasil masuk dengan akun Google.',
       );
     } on GoogleSignInException catch (e) {
       debugPrint(
@@ -1141,25 +1194,33 @@ class AuthService extends ChangeNotifier {
       id: fbUser.uid,
       email: fbUser.email,
     );
+    if (localMatch != null && localMatch['isActive'] == false) {
+      unawaited(logout());
+      return;
+    }
+
     final role = localMatch != null
         ? UserRoleExtension.fromString(localMatch['role']?.toString())
         : UserRole.user;
     final allergies = (localMatch != null && localMatch['allergies'] is List)
         ? List<String>.from(localMatch['allergies'])
         : const <String>[];
+    final address = localMatch?['address']?.toString() ?? '';
 
     _currentUser = User(
       id: fbUser.uid,
       name: fbUser.displayName ?? fbUser.email?.split('@').first ?? 'Pengguna',
       email: fbUser.email ?? '',
       phone: fbUser.phoneNumber ?? '',
+      address: address,
       photoUrl: fbUser.photoURL,
       role: role,
       allergies: allergies,
+      isActive: true,
     );
     _syncSessionServices(_currentUser);
 
-    // Sinkronkan role dari Firestore di latar belakang jika ada pembaruan Admin
+    // Sinkronkan profil, role, dan status aktif dari Firestore di latar belakang
     _resolveAndPersistFirebaseUser(
       uid: fbUser.uid,
       name: _currentUser!.name,
@@ -1167,8 +1228,14 @@ class AuthService extends ChangeNotifier {
       phone: _currentUser!.phone,
       photoUrl: _currentUser!.photoUrl,
     ).then((resolved) {
+      if (!resolved.isActive) {
+        unawaited(logout());
+        return;
+      }
       if (_currentUser?.id == resolved.id &&
-          _currentUser?.role != resolved.role) {
+          (_currentUser?.role != resolved.role ||
+              _currentUser?.address != resolved.address ||
+              _currentUser?.name != resolved.name)) {
         _currentUser = resolved;
         _syncSessionServices(resolved);
         notifyListeners();

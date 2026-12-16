@@ -962,32 +962,41 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                order.id,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: order.orderStatus.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: order.orderStatus.color.withValues(alpha: 0.3),
+              Expanded(
+                child: Text(
+                  order.id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                child: Text(
-                  order.orderStatus.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: order.orderStatus.color,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: order.orderStatus.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: order.orderStatus.color.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Text(
+                    order.orderStatus.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: order.orderStatus.color,
+                    ),
                   ),
                 ),
               ),
@@ -1395,12 +1404,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             children: [
               Icon(icon, size: 18, color: AppColors.cyan),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -1420,23 +1431,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isTotal ? 14 : 13,
-            color: isTotal ? AppColors.textPrimary : AppColors.textSecondary,
-            fontWeight: isTotal ? FontWeight.w700 : FontWeight.normal,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: isTotal ? 14 : 13,
+              color: isTotal ? AppColors.textPrimary : AppColors.textSecondary,
+              fontWeight: isTotal ? FontWeight.w700 : FontWeight.normal,
+            ),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: isTotal ? 16 : 13,
-            color: color ?? (isTotal ? AppColors.green : AppColors.textPrimary),
-            fontWeight: (isTotal || color != null)
-                ? FontWeight.w800
-                : FontWeight.w600,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: isTotal ? 16 : 13,
+              color: color ?? (isTotal ? AppColors.green : AppColors.textPrimary),
+              fontWeight: (isTotal || color != null)
+                  ? FontWeight.w800
+                  : FontWeight.w600,
+            ),
           ),
         ),
       ],

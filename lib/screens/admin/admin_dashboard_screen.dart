@@ -1810,135 +1810,184 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            backgroundColor: color.withValues(alpha: 0.12),
-                            child: Text(
-                              u.name.isNotEmpty ? u.name[0].toUpperCase() : 'U',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: color,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${u.name}${isSelf ? " (Anda)" : ""}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: color.withValues(alpha: 0.12),
+                                child: Text(
+                                  u.name.isNotEmpty
+                                      ? u.name[0].toUpperCase()
+                                      : 'U',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: color,
                                   ),
                                 ),
-                                Text(
-                                  '${u.email}${u.isActive ? '' : ' • NONAKTIF'}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${u.name}${isSelf ? " (Anda)" : ""}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${u.email}${u.isActive ? '' : ' • NONAKTIF'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: u.isActive
+                                            ? AppColors.textSecondary
+                                            : AppColors.error,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              PopupMenuButton<UserRole>(
+                                tooltip: 'Ubah Role',
+                                onSelected: (newRole) async {
+                                  await authService.updateUserRole(
+                                    u.id,
+                                    newRole,
+                                  );
+                                  if (!context.mounted) return;
+                                  AppFeedback.showSuccess(
+                                    context,
+                                    'Role ${u.name} diubah ke ${newRole.label}.',
+                                  );
+                                },
+                                itemBuilder: (_) => UserRole.values
+                                    .map(
+                                      (r) => PopupMenuItem(
+                                        value: r,
+                                        child: Text('Set sebagai ${r.label}'),
+                                      ),
+                                    )
+                                    .toList(),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        u.role.label,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: color,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        AppIcons.arrow_drop_down,
+                                        size: 16,
+                                        color: color,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 16, color: AppColors.border),
+                          Row(
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _showEditUserSheet(context, u),
+                                icon: const Icon(
+                                  AppIcons.edit_outlined,
+                                  size: 15,
+                                  color: AppColors.cyan,
+                                ),
+                                label: const Text(
+                                  'Edit',
                                   style: TextStyle(
                                     fontSize: 12,
+                                    color: AppColors.cyan,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 34),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  side: BorderSide(
+                                    color: AppColors.cyan.withValues(alpha: 0.4),
+                                  ),
+                                ),
+                              ),
+                              if (!isSelf) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  u.isActive ? 'Aktif' : 'Nonaktif',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
                                     color: u.isActive
-                                        ? AppColors.textSecondary
+                                        ? AppColors.green
                                         : AppColors.error,
                                   ),
                                 ),
+                                Switch.adaptive(
+                                  value: u.isActive,
+                                  activeTrackColor: AppColors.green,
+                                  onChanged: (val) async {
+                                    await authService.toggleUserActive(
+                                      u.id,
+                                      val,
+                                    );
+                                    if (!context.mounted) return;
+                                    AppFeedback.showInfo(
+                                      context,
+                                      val
+                                          ? 'Akun ${u.name} diaktifkan.'
+                                          : 'Akun ${u.name} dinonaktifkan.',
+                                    );
+                                  },
+                                ),
+                                const Spacer(),
+                                IconButton(
+                                  tooltip: 'Hapus Akun',
+                                  constraints: const BoxConstraints(),
+                                  padding: const EdgeInsets.all(6),
+                                  onPressed: () async {
+                                    await authService.deleteManagedUser(u.id);
+                                    if (!context.mounted) return;
+                                    AppFeedback.showInfo(
+                                      context,
+                                      'Akun ${u.name} dihapus.',
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    AppIcons.delete_outline_rounded,
+                                    size: 20,
+                                    color: AppColors.error,
+                                  ),
+                                ),
                               ],
-                            ),
+                            ],
                           ),
-                          IconButton(
-                            tooltip: 'Edit Data Pengguna',
-                            onPressed: () => _showEditUserSheet(context, u),
-                            icon: const Icon(
-                              AppIcons.edit_outlined,
-                              size: 19,
-                              color: AppColors.cyan,
-                            ),
-                          ),
-                          if (!isSelf)
-                            Switch.adaptive(
-                              value: u.isActive,
-                              activeTrackColor: AppColors.green,
-                              onChanged: (val) async {
-                                await authService.toggleUserActive(u.id, val);
-                                if (!context.mounted) return;
-                                AppFeedback.showInfo(
-                                  context,
-                                  val
-                                      ? 'Akun ${u.name} diaktifkan.'
-                                      : 'Akun ${u.name} dinonaktifkan.',
-                                );
-                              },
-                            ),
-                          PopupMenuButton<UserRole>(
-                            tooltip: 'Ubah Role',
-                            onSelected: (newRole) async {
-                              await authService.updateUserRole(u.id, newRole);
-                              if (!context.mounted) return;
-                              AppFeedback.showSuccess(
-                                context,
-                                'Role ${u.name} diubah ke ${newRole.label}.',
-                              );
-                            },
-                            itemBuilder: (_) => UserRole.values
-                                .map(
-                                  (r) => PopupMenuItem(
-                                    value: r,
-                                    child: Text('Set sebagai ${r.label}'),
-                                  ),
-                                )
-                                .toList(),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    u.role.label,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: color,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Icon(
-                                    AppIcons.arrow_drop_down,
-                                    size: 16,
-                                    color: color,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (!isSelf)
-                            IconButton(
-                              tooltip: 'Hapus Akun',
-                              onPressed: () async {
-                                await authService.deleteManagedUser(u.id);
-                                if (!context.mounted) return;
-                                AppFeedback.showInfo(
-                                  context,
-                                  'Akun ${u.name} dihapus.',
-                                );
-                              },
-                              icon: const Icon(
-                                AppIcons.delete_outline_rounded,
-                                size: 20,
-                                color: AppColors.error,
-                              ),
-                            ),
                         ],
                       ),
                     );

@@ -28,6 +28,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     'Diproses',
     'Siap / Dikirim',
     'Selesai',
+    'Bermasalah',
     'Dibatalkan',
   ];
 
@@ -36,16 +37,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
       switch (_selectedFilterIndex) {
         case 0: // Semua
           return true;
-        case 1: // Menunggu Bayar
-          return order.orderStatus == OrderStatus.pending;
-        case 2: // Diproses
-          return order.orderStatus == OrderStatus.processing;
+        case 1: // Menunggu Bayar / Konfirmasi Bukti
+          return order.orderStatus == OrderStatus.pending ||
+              order.orderStatus == OrderStatus.waitingConfirmation;
+        case 2: // Perlu Diproses / Sedang Diproses
+          return order.orderStatus == OrderStatus.needsProcessing ||
+              order.orderStatus == OrderStatus.processing;
         case 3: // Siap / Dikirim
           return order.orderStatus == OrderStatus.ready ||
               order.orderStatus == OrderStatus.shipping;
         case 4: // Selesai
           return order.orderStatus == OrderStatus.completed;
-        case 5: // Dibatalkan
+        case 5: // Bermasalah
+          return order.orderStatus == OrderStatus.reported ||
+              order.problemReport != null;
+        case 6: // Dibatalkan
           return order.orderStatus == OrderStatus.cancelled;
         default:
           return true;
