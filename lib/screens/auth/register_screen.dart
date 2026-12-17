@@ -233,10 +233,14 @@ class _RegisterScreenState extends State<RegisterScreen>
               label: 'Masuk Sekarang',
               onPressed: () {
                 Navigator.of(ctx).pop();
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.splash,
-                  (route) => false,
-                );
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.splash,
+                    (route) => false,
+                  );
+                }
               },
             ),
           ],
@@ -373,8 +377,9 @@ class _RegisterScreenState extends State<RegisterScreen>
                         const SizedBox(height: 24),
 
                         // ── Link Login ──────────────────────────────────────
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             const Text(
                               'Sudah punya akun? ',

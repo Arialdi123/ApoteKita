@@ -99,6 +99,8 @@ class AuthService extends ChangeNotifier {
   bool get hasCompletedIntro => _hasCompletedIntro;
   bool _isLoggingOut = false;
   bool get isLoggingOut => _isLoggingOut;
+  bool _isRegistering = false;
+  bool get isRegistering => _isRegistering;
 
   void completeIntro() {
     if (_hasCompletedIntro) return;
@@ -663,7 +665,37 @@ class AuthService extends ChangeNotifier {
     // Sinkronkan perubahan akun/role terbaru dari Firestore terlebih dahulu
     await syncUsersFromFirestore();
 
-    // 1. Cek akun bawaan 4 role / akun yang dibuat Admin
+    // 1. Prioritaskan Firebase Authentication jika tersedia agar sesi memiliki
+    //    UID Firebase asli & lolos Firestore Security Rules (termasuk akun staf).
+    final auth = _firebaseAuth;
+    fb_auth.FirebaseAuthException? firebaseAuthError;
+    if (auth != null) {
+      try {
+        final credential = await auth.signInWithEmailAndPassword(
+          email: cleanEmail,
+          password: password,
+        );
+        final fbUser = credential.user;
+        if (fbUser != null) {
+          final resolved = await _resolveAndPersistFirebaseUser(
+            uid: fbUser.uid,
+            name: fbUser.displayName ??
+                fbUser.email?.split('@').first ??
+                'Pengguna',
+            email: fbUser.email ?? cleanEmail,
+            phone: fbUser.phoneNumber ?? '',
+            photoUrl: fbUser.photoURL,
+          );
+          return _completeExternalSignIn(resolved);
+        }
+      } on fb_auth.FirebaseAuthException catch (e) {
+        firebaseAuthError = e;
+      } catch (e) {
+        debugPrint('Firebase login exception: $e');
+      }
+    }
+
+    // 2. Fallback akun bawaan 4 role / akun terkelola lokal (jika belum ada di Firebase Auth)
     final localMap = _users.firstWhere(
       (u) =>
           u['email'].toString().toLowerCase() == cleanEmail &&
@@ -672,7 +704,11 @@ class AuthService extends ChangeNotifier {
       orElse: () => {},
     );
 
-    if (localMap.isNotEmpty) {
+    if (localMap.isNotEmpty &&
+        (firebaseAuthError == null ||
+            firebaseAuthError.code == 'user-not-found' ||
+            firebaseAuthError.code == 'invalid-credential' ||
+            firebaseAuthError.code == 'operation-not-allowed')) {
       if (localMap['isActive'] == false) {
         return const AuthResult(
           success: false,
@@ -697,36 +733,15 @@ class AuthService extends ChangeNotifier {
       );
     }
 
-    // 2. Cek Firebase Authentication
-    final auth = _firebaseAuth;
-    if (auth != null) {
-      try {
-        final credential = await auth.signInWithEmailAndPassword(
-          email: cleanEmail,
-          password: password,
-        );
-        final fbUser = credential.user;
-        if (fbUser != null) {
-          final resolved = await _resolveAndPersistFirebaseUser(
-            uid: fbUser.uid,
-            name:
-                fbUser.displayName ??
-                fbUser.email?.split('@').first ??
-                'Pengguna',
-            email: fbUser.email ?? cleanEmail,
-            phone: fbUser.phoneNumber ?? '',
-            photoUrl: fbUser.photoURL,
-          );
-          return _completeExternalSignIn(resolved);
-        }
-      } on fb_auth.FirebaseAuthException catch (e) {
-        return AuthResult(
-          success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
-        );
-      } catch (e) {
-        debugPrint('Firebase login exception: $e');
-      }
+    if (firebaseAuthError != null) {
+      return AuthResult(
+        success: false,
+        message: _mapFirebaseAuthError(
+          firebaseAuthError.code,
+          firebaseAuthError.message,
+          provider: _AuthProviderType.emailPassword,
+        ),
+      );
     }
 
     return const AuthResult(
@@ -741,10 +756,14 @@ class AuthService extends ChangeNotifier {
     required String email,
     required String phone,
     required String password,
+    bool autoLogin = false,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final auth = _firebaseAuth;
     if (auth != null) {
+      if (!autoLogin) {
+        _isRegistering = true;
+      }
       try {
         final credential = await auth.createUserWithEmailAndPassword(
           email: cleanEmail,
@@ -752,7 +771,7 @@ class AuthService extends ChangeNotifier {
         );
         final fbUser = credential.user;
         if (fbUser != null) {
-          await fbUser.updateDisplayName(name);
+          await fbUser.updateDisplayName(name.trim());
           final created = User(
             id: fbUser.uid,
             name: name.trim(),
@@ -760,22 +779,37 @@ class AuthService extends ChangeNotifier {
             phone: phone.trim(),
             role: UserRole.user,
           );
-          _currentUser = created;
           await _upsertLocalAndFirestoreUser(created);
-          _syncSessionServices(created);
+          if (autoLogin) {
+            _currentUser = created;
+            _syncSessionServices(created);
+          } else {
+            await auth.signOut();
+            _currentUser = null;
+            _hasCompletedIntro = true;
+          }
+          notifyListeners();
           return AuthResult(
             success: true,
-            message: 'Akun berhasil dibuat. Selamat datang di ApoteKita!',
-            user: _currentUser,
+            message: autoLogin
+                ? 'Akun berhasil dibuat. Selamat datang di ApoteKita!'
+                : 'Akun berhasil dibuat. Silakan masuk dengan email dan password Anda.',
+            user: created,
           );
         }
       } on fb_auth.FirebaseAuthException catch (e) {
         return AuthResult(
           success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
+          message: _mapFirebaseAuthError(
+            e.code,
+            e.message,
+            provider: _AuthProviderType.emailPassword,
+          ),
         );
       } catch (e) {
         debugPrint('Firebase register exception: $e');
+      } finally {
+        _isRegistering = false;
       }
     }
 
@@ -800,13 +834,19 @@ class AuthService extends ChangeNotifier {
       role: UserRole.user,
     );
     await _upsertLocalAndFirestoreUser(newUser, password: password);
-    _currentUser = newUser;
-    _syncSessionServices(newUser);
+    if (autoLogin) {
+      _currentUser = newUser;
+      _syncSessionServices(newUser);
+    } else {
+      _currentUser = null;
+      _hasCompletedIntro = true;
+    }
+    notifyListeners();
 
     return AuthResult(
       success: true,
       message: 'Akun berhasil dibuat. Silakan masuk.',
-      user: _currentUser,
+      user: newUser,
     );
   }
 
@@ -966,7 +1006,11 @@ class AuthService extends ChangeNotifier {
       }
       return AuthResult(
         success: false,
-        message: _mapFirebaseAuthError(e.code, e.message),
+        message: _mapFirebaseAuthError(
+          e.code,
+          e.message,
+          provider: _AuthProviderType.google,
+        ),
       );
     } catch (e) {
       debugPrint('Google Sign-In Error: $e');
@@ -1036,7 +1080,13 @@ class AuthService extends ChangeNotifier {
                 }
               },
           verificationFailed: (fb_auth.FirebaseAuthException e) {
-            onError(_mapFirebaseAuthError(e.code, e.message));
+            onError(
+              _mapFirebaseAuthError(
+                e.code,
+                e.message,
+                provider: _AuthProviderType.phone,
+              ),
+            );
           },
           codeSent: (String verificationId, int? resendToken) {
             onCodeSent(verificationId);
@@ -1087,7 +1137,11 @@ class AuthService extends ChangeNotifier {
       } on fb_auth.FirebaseAuthException catch (e) {
         return AuthResult(
           success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
+          message: _mapFirebaseAuthError(
+            e.code,
+            e.message,
+            provider: _AuthProviderType.phone,
+          ),
         );
       } catch (e) {
         return AuthResult(success: false, message: 'Verifikasi OTP gagal: $e');
@@ -1131,7 +1185,11 @@ class AuthService extends ChangeNotifier {
       } on fb_auth.FirebaseAuthException catch (e) {
         return AuthResult(
           success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
+          message: _mapFirebaseAuthError(
+            e.code,
+            e.message,
+            provider: _AuthProviderType.emailPassword,
+          ),
         );
       } catch (_) {}
     }
@@ -1185,7 +1243,11 @@ class AuthService extends ChangeNotifier {
       } on fb_auth.FirebaseAuthException catch (e) {
         return AuthResult(
           success: false,
-          message: _mapFirebaseAuthError(e.code, e.message),
+          message: _mapFirebaseAuthError(
+            e.code,
+            e.message,
+            provider: _AuthProviderType.emailPassword,
+          ),
         );
       }
     } else if (userMap.isEmpty) {
@@ -1290,7 +1352,11 @@ class AuthService extends ChangeNotifier {
   }
 
   // ─── Helper Pemetaan Pesan Error Firebase ──────────────────────────────────
-  String _mapFirebaseAuthError(String code, String? originalMessage) {
+  String _mapFirebaseAuthError(
+    String code,
+    String? originalMessage, {
+    _AuthProviderType provider = _AuthProviderType.emailPassword,
+  }) {
     switch (code) {
       case 'user-not-found':
       case 'wrong-password':
@@ -1317,9 +1383,18 @@ class AuthService extends ChangeNotifier {
       case 'unauthorized-domain':
         return 'Domain belum diizinkan di Firebase Authentication.';
       case 'operation-not-allowed':
-        return 'Login Google belum diaktifkan di Firebase Console.';
+        switch (provider) {
+          case _AuthProviderType.emailPassword:
+            return 'Daftar/masuk Email & Password belum diaktifkan di Firebase Console.';
+          case _AuthProviderType.google:
+            return 'Login Google belum diaktifkan di Firebase Console.';
+          case _AuthProviderType.phone:
+            return 'Login Nomor HP belum diaktifkan di Firebase Console.';
+        }
       default:
         return originalMessage ?? 'Terjadi kesalahan autentikasi ($code).';
     }
   }
 }
+
+enum _AuthProviderType { emailPassword, google, phone }

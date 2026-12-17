@@ -92,7 +92,9 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
   }
 
   void _showCartFeedback(String message, {required bool success}) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(
         content: Row(
           children: [
@@ -110,21 +112,29 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
+            if (success)
+              TextButton(
+                onPressed: () {
+                  messenger.clearSnackBars();
+                  Navigator.of(context).pushNamed(AppRoutes.cart);
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Lihat',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
           ],
         ),
         backgroundColor: success ? AppColors.green : AppColors.error,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 2),
-        action: success
-            ? SnackBarAction(
-                label: 'Lihat',
-                textColor: Colors.white,
-                onPressed: () {
-                  Navigator.of(context).pushNamed(AppRoutes.cart);
-                },
-              )
-            : null,
       ),
     );
   }

@@ -62,6 +62,7 @@ class AuthGate extends StatelessWidget {
               final fbUser = snapshot.data;
               final activeFbUser = fb_auth.FirebaseAuth.instance.currentUser;
               if (!authService.isLoggingOut &&
+                  !authService.isRegistering &&
                   fbUser != null &&
                   activeFbUser != null &&
                   fbUser.uid == activeFbUser.uid) {
