@@ -848,12 +848,16 @@ class _AdminMedicineCrudTabState extends State<_AdminMedicineCrudTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: selectedCategory,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Kategori Obat',
                       ),
                       items: categories
                           .map(
-                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(c, overflow: TextOverflow.ellipsis),
+                            ),
                           )
                           .toList(),
                       onChanged: (v) {
@@ -1538,12 +1542,16 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<UserRole>(
                       initialValue: selectedRole,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Role Akun'),
                       items: UserRole.values
                           .map(
                             (r) => DropdownMenuItem(
                               value: r,
-                              child: Text('${r.label} — ${r.subtitle}'),
+                              child: Text(
+                                '${r.label} — ${r.subtitle}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),
@@ -1669,12 +1677,16 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<UserRole>(
                       initialValue: selectedRole,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Role Akun'),
                       items: UserRole.values
                           .map(
                             (r) => DropdownMenuItem(
                               value: r,
-                              child: Text('${r.label} — ${r.subtitle}'),
+                              child: Text(
+                                '${r.label} — ${r.subtitle}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),

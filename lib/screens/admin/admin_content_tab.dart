@@ -140,10 +140,14 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: selectedCategory,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Kategori'),
                       items: _categories
                           .map(
-                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(c, overflow: TextOverflow.ellipsis),
+                            ),
                           )
                           .toList(),
                       onChanged: (v) {
@@ -170,6 +174,7 @@ class _AdminArticlesPaneState extends State<_AdminArticlesPane> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedIcon,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Ikon',
                             ),
@@ -548,6 +553,7 @@ class _AdminInteractionsPane extends StatelessWidget {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<InteractionLevel>(
                       initialValue: level,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Tingkat Interaksi',
                       ),
@@ -555,7 +561,10 @@ class _AdminInteractionsPane extends StatelessWidget {
                           .map(
                             (lv) => DropdownMenuItem(
                               value: lv,
-                              child: Text(lv.displayTitle),
+                              child: Text(
+                                lv.displayTitle,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),
