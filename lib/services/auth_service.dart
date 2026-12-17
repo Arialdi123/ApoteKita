@@ -20,11 +20,7 @@ class AuthResult {
   final String? message;
   final User? user;
 
-  const AuthResult({
-    required this.success,
-    this.message,
-    this.user,
-  });
+  const AuthResult({required this.success, this.message, this.user});
 }
 
 /// Service autentikasi & manajemen pengguna multi-role (Pengguna, Apoteker, Pegawai, Admin):
@@ -77,13 +73,14 @@ class AuthService extends ChangeNotifier {
   Future<void> _syncStaffRecipientDoc(String userId, UserRole role) async {
     if (!_isFirebaseReady || userId.isEmpty) return;
     try {
-      final docRef =
-          FirebaseFirestore.instance.collection('staff_recipients').doc(userId);
+      final docRef = FirebaseFirestore.instance
+          .collection('staff_recipients')
+          .doc(userId);
       if (role == UserRole.admin || role == UserRole.pegawai) {
-        await docRef.set(
-          {'uid': userId, 'role': role.name},
-          SetOptions(merge: true),
-        );
+        await docRef.set({
+          'uid': userId,
+          'role': role.name,
+        }, SetOptions(merge: true));
       } else {
         await docRef.delete();
       }
@@ -135,9 +132,7 @@ class AuthService extends ChangeNotifier {
   Future<void> _ensureGoogleSignInInitialized() async {
     if (!_isGoogleSignInInitialized) {
       try {
-        await GoogleSignIn.instance.initialize(
-          serverClientId: serverClientId,
-        );
+        await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
         _isGoogleSignInInitialized = true;
       } catch (e) {
         debugPrint('GoogleSignIn.initialize notice: $e');
@@ -315,7 +310,9 @@ class AuthService extends ChangeNotifier {
 
     final localMatch = _findLocalUserMapByIdOrEmail(id: uid, email: email);
     if (localMatch != null) {
-      resolvedRole = UserRoleExtension.fromString(localMatch['role']?.toString());
+      resolvedRole = UserRoleExtension.fromString(
+        localMatch['role']?.toString(),
+      );
       if (localMatch['allergies'] is List) {
         resolvedAllergies = List<String>.from(localMatch['allergies']);
       }
@@ -395,9 +392,9 @@ class AuthService extends ChangeNotifier {
   Future<void> _signOutExternalProvidersQuietly() async {
     if (_isGoogleSignInInitialized) {
       try {
-        await GoogleSignIn.instance
-            .signOut()
-            .timeout(const Duration(seconds: 3));
+        await GoogleSignIn.instance.signOut().timeout(
+          const Duration(seconds: 3),
+        );
       } catch (_) {}
     }
     try {
@@ -430,13 +427,15 @@ class AuthService extends ChangeNotifier {
     );
   }
 
-  Future<void> _upsertLocalAndFirestoreUser(User user, {String? password}) async {
+  Future<void> _upsertLocalAndFirestoreUser(
+    User user, {
+    String? password,
+  }) async {
     final idx = _users.indexWhere(
       (u) =>
           u['id'] == user.id ||
           (user.email.isNotEmpty &&
-              u['email'].toString().toLowerCase() ==
-                  user.email.toLowerCase()),
+              u['email'].toString().toLowerCase() == user.email.toLowerCase()),
     );
 
     final map = <String, dynamic>{
@@ -477,7 +476,9 @@ class AuthService extends ChangeNotifier {
     final ref = _usersRef;
     if (ref != null) {
       try {
-        await ref.doc(userId).set({'role': newRole.name}, SetOptions(merge: true));
+        await ref.doc(userId).set({
+          'role': newRole.name,
+        }, SetOptions(merge: true));
       } catch (e) {
         debugPrint('Failed to update user role in Firestore: $e');
       }
@@ -618,7 +619,9 @@ class AuthService extends ChangeNotifier {
     final ref = _usersRef;
     if (ref != null) {
       try {
-        await ref.doc(userId).set({'isActive': isActive}, SetOptions(merge: true));
+        await ref.doc(userId).set({
+          'isActive': isActive,
+        }, SetOptions(merge: true));
       } catch (e) {
         debugPrint('Failed to toggle user active in Firestore: $e');
       }
@@ -679,8 +682,7 @@ class AuthService extends ChangeNotifier {
       // Pastikan sesi Firebase lama (misal Google) di-signOut bila berbeda akun
       try {
         final fbCurrent = _firebaseAuth?.currentUser;
-        if (fbCurrent != null &&
-            fbCurrent.email?.toLowerCase() != cleanEmail) {
+        if (fbCurrent != null && fbCurrent.email?.toLowerCase() != cleanEmail) {
           await _firebaseAuth?.signOut();
         }
       } catch (_) {}
@@ -707,7 +709,8 @@ class AuthService extends ChangeNotifier {
         if (fbUser != null) {
           final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
-            name: fbUser.displayName ??
+            name:
+                fbUser.displayName ??
                 fbUser.email?.split('@').first ??
                 'Pengguna',
             email: fbUser.email ?? cleanEmail,
@@ -833,7 +836,8 @@ class AuthService extends ChangeNotifier {
         if (fbUser != null) {
           final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
-            name: fbUser.displayName ??
+            name:
+                fbUser.displayName ??
                 fbUser.email?.split('@').first ??
                 'Pengguna Google',
             email: fbUser.email ?? '',
@@ -878,16 +882,14 @@ class AuthService extends ChangeNotifier {
         await GoogleSignIn.instance.signOut();
       } catch (_) {}
 
-      final GoogleSignInAccount googleUser =
-          await GoogleSignIn.instance.authenticate();
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance
+          .authenticate();
 
       final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
       if (auth != null && googleAuth.idToken != null) {
         final fb_auth.AuthCredential credential =
-            fb_auth.GoogleAuthProvider.credential(
-          idToken: googleAuth.idToken,
-        );
+            fb_auth.GoogleAuthProvider.credential(idToken: googleAuth.idToken);
 
         final userCredential = await auth.signInWithCredential(credential);
         final fbUser = userCredential.user;
@@ -895,7 +897,8 @@ class AuthService extends ChangeNotifier {
         if (fbUser != null) {
           final resolved = await _resolveAndPersistFirebaseUser(
             uid: fbUser.uid,
-            name: fbUser.displayName ??
+            name:
+                fbUser.displayName ??
                 googleUser.displayName ??
                 'Pengguna Google',
             email: fbUser.email ?? googleUser.email,
@@ -922,7 +925,8 @@ class AuthService extends ChangeNotifier {
       );
     } on GoogleSignInException catch (e) {
       debugPrint(
-          'GoogleSignInException: code=${e.code}, description=${e.description}');
+        'GoogleSignInException: code=${e.code}, description=${e.description}',
+      );
       if (e.code == GoogleSignInExceptionCode.canceled) {
         return const AuthResult(
           success: false,
@@ -951,7 +955,8 @@ class AuthService extends ChangeNotifier {
       );
     } on fb_auth.FirebaseAuthException catch (e) {
       debugPrint(
-          'FirebaseAuthException (Google): code=${e.code}, message=${e.message}');
+        'FirebaseAuthException (Google): code=${e.code}, message=${e.message}',
+      );
       if (e.code == 'popup-closed-by-user' ||
           e.code == 'cancelled-popup-request') {
         return const AuthResult(
@@ -1009,26 +1014,27 @@ class AuthService extends ChangeNotifier {
           timeout: const Duration(seconds: 60),
           verificationCompleted:
               (fb_auth.PhoneAuthCredential credential) async {
-            try {
-              final userCredential =
-                  await auth.signInWithCredential(credential);
-              final fbUser = userCredential.user;
-              if (fbUser != null) {
-                final user = await _resolveAndPersistFirebaseUser(
-                  uid: fbUser.uid,
-                  name: fbUser.displayName ?? 'Pengguna Telepon',
-                  email: fbUser.email ?? '',
-                  phone: fbUser.phoneNumber ?? phoneNumber,
-                );
-                _currentUser = user;
-                _syncSessionServices(user);
-                notifyListeners();
-                onAutoVerified(user);
-              }
-            } catch (e) {
-              onError('Gagal verifikasi otomatis: $e');
-            }
-          },
+                try {
+                  final userCredential = await auth.signInWithCredential(
+                    credential,
+                  );
+                  final fbUser = userCredential.user;
+                  if (fbUser != null) {
+                    final user = await _resolveAndPersistFirebaseUser(
+                      uid: fbUser.uid,
+                      name: fbUser.displayName ?? 'Pengguna Telepon',
+                      email: fbUser.email ?? '',
+                      phone: fbUser.phoneNumber ?? phoneNumber,
+                    );
+                    _currentUser = user;
+                    _syncSessionServices(user);
+                    notifyListeners();
+                    onAutoVerified(user);
+                  }
+                } catch (e) {
+                  onError('Gagal verifikasi otomatis: $e');
+                }
+              },
           verificationFailed: (fb_auth.FirebaseAuthException e) {
             onError(_mapFirebaseAuthError(e.code, e.message));
           },
@@ -1084,10 +1090,7 @@ class AuthService extends ChangeNotifier {
           message: _mapFirebaseAuthError(e.code, e.message),
         );
       } catch (e) {
-        return AuthResult(
-          success: false,
-          message: 'Verifikasi OTP gagal: $e',
-        );
+        return AuthResult(success: false, message: 'Verifikasi OTP gagal: $e');
       }
     }
 
@@ -1265,9 +1268,9 @@ class AuthService extends ChangeNotifier {
     try {
       if (_isGoogleSignInInitialized) {
         try {
-          await GoogleSignIn.instance
-              .signOut()
-              .timeout(const Duration(seconds: 3));
+          await GoogleSignIn.instance.signOut().timeout(
+            const Duration(seconds: 3),
+          );
         } catch (_) {}
       }
       try {
