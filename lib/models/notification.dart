@@ -8,6 +8,7 @@ class NotificationTypes {
   static const String prescription = 'prescription';
   static const String chat = 'chat';
   static const String lowStock = 'low_stock';
+  static const String reminder = 'reminder';
 }
 
 /// Model Notifikasi In-App pada koleksi Firestore `notifications`.

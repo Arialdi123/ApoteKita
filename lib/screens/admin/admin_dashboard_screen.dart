@@ -186,7 +186,9 @@ class _AdminReportTab extends StatelessWidget {
       builder: (context, _) {
         final orders = orderService.orders;
         final meds = medService.medicinesList;
-        final users = authService.allUsers;
+        final users = authService.allUsers
+            .where((u) => u.role != UserRole.pegawai)
+            .toList();
         final customerCount =
             users.where((u) => u.role == UserRole.user).length;
         final staffCount = users.length - customerCount;
@@ -1441,7 +1443,7 @@ class _AdminTransactionsTab extends StatelessWidget {
   }
 }
 
-// ─── Tab 4: Manajemen Pengguna & Role (Pengguna, Apoteker, Pegawai, Admin) ───
+// ─── Tab 4: Manajemen Pengguna & Role (Pengguna, Apoteker, Admin) ────────────
 class _AdminUsersManagementTab extends StatefulWidget {
   const _AdminUsersManagementTab();
 
@@ -1451,6 +1453,12 @@ class _AdminUsersManagementTab extends StatefulWidget {
 }
 
 class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
+  static const List<UserRole> _visibleRoles = [
+    UserRole.user,
+    UserRole.apoteker,
+    UserRole.admin,
+  ];
+
   UserRole? _roleFilter;
 
   Color _roleColor(UserRole role) {
@@ -1534,10 +1542,12 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<UserRole>(
-                      initialValue: selectedRole,
+                      initialValue: _visibleRoles.contains(selectedRole)
+                          ? selectedRole
+                          : UserRole.user,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Role Akun'),
-                      items: UserRole.values
+                      items: _visibleRoles
                           .map(
                             (r) => DropdownMenuItem(
                               value: r,
@@ -1596,7 +1606,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
     final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final passCtrl = TextEditingController(text: '123456');
-    UserRole selectedRole = UserRole.pegawai;
+    UserRole selectedRole = UserRole.apoteker;
     final formKey = GlobalKey<FormState>();
 
     showModalBottomSheet(
@@ -1669,10 +1679,12 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<UserRole>(
-                      initialValue: selectedRole,
+                      initialValue: _visibleRoles.contains(selectedRole)
+                          ? selectedRole
+                          : UserRole.user,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Role Akun'),
-                      items: UserRole.values
+                      items: _visibleRoles
                           .map(
                             (r) => DropdownMenuItem(
                               value: r,
@@ -1739,6 +1751,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
       builder: (context, _) {
         final current = authService.currentUser;
         final users = authService.allUsers.where((u) {
+          if (u.role == UserRole.pegawai) return false;
           if (_roleFilter == null) return true;
           return u.role == _roleFilter;
         }).toList();
@@ -1785,7 +1798,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                       onSelected: (_) => setState(() => _roleFilter = null),
                     ),
                     const SizedBox(width: 8),
-                    ...UserRole.values.map(
+                    ..._visibleRoles.map(
                       (r) => Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
@@ -1874,7 +1887,7 @@ class _AdminUsersManagementTabState extends State<_AdminUsersManagementTab> {
                                     'Role ${u.name} diubah ke ${newRole.label}.',
                                   );
                                 },
-                                itemBuilder: (_) => UserRole.values
+                                itemBuilder: (_) => _visibleRoles
                                     .map(
                                       (r) => PopupMenuItem(
                                         value: r,

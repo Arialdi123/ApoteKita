@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../app/theme.dart';
 import '../../app/routes.dart';
 import '../../models/consultation.dart';
-import '../../models/medicine.dart';
 import '../../services/auth_service.dart';
 import '../../services/consultation_service.dart';
 import '../../services/medicine_service.dart';
@@ -326,8 +325,6 @@ class _UserPrescriptionSection extends StatelessWidget {
     final doctorCtrl = TextEditingController();
     final clinicCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
-    final selectedMedIds = <String>{};
-    final medicines = MedicineService().medicinesList;
     final formKey = GlobalKey<FormState>();
     final picker = ImagePicker();
 
@@ -602,46 +599,6 @@ class _UserPrescriptionSection extends StatelessWidget {
                           ? 'Rincian resep wajib diisi'
                           : null,
                     ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Pilih Obat yang Tertera di Resep:',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: medicines.map((Medicine m) {
-                        final selected = selectedMedIds.contains(m.id);
-                        return FilterChip(
-                          label: Text(
-                            m.name,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: selected
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
-                          selected: selected,
-                          selectedColor: AppColors.green,
-                          checkmarkColor: Colors.white,
-                          onSelected: (val) {
-                            setModalState(() {
-                              if (val) {
-                                selectedMedIds.add(m.id);
-                              } else {
-                                selectedMedIds.remove(m.id);
-                              }
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
@@ -651,13 +608,6 @@ class _UserPrescriptionSection extends StatelessWidget {
                             ? null
                             : () async {
                                 if (!formKey.currentState!.validate()) return;
-                                if (selectedMedIds.isEmpty) {
-                                  AppFeedback.showError(
-                                    context,
-                                    'Pilih minimal 1 obat yang diajukan pada resep.',
-                                  );
-                                  return;
-                                }
                                 setModalState(() => isSubmitting = true);
                                 try {
                                   final user = AuthService().currentUser;
@@ -668,8 +618,7 @@ class _UserPrescriptionSection extends StatelessWidget {
                                         doctorName: doctorCtrl.text,
                                         clinicName: clinicCtrl.text,
                                         notes: notesCtrl.text,
-                                        requestedMedicineIds: selectedMedIds
-                                            .toList(),
+                                        requestedMedicineIds: const [],
                                         imageBase64: processedImage?.base64Data,
                                       );
                                   if (!ctx.mounted) return;

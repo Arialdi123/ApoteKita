@@ -6,6 +6,7 @@ import '../models/medicine.dart';
 import '../models/notification.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import 'local_notification_service.dart';
 
 /// Service pengelola notifikasi in-app real-time berbasis koleksi Firestore `notifications`.
 /// Mendukung isolasi per `userId`, stream badge unread count real-time, serta fallback offline.
@@ -17,6 +18,8 @@ class NotificationService extends ChangeNotifier {
 
   final List<AppNotification> _notifications = [];
   final List<AppNotification> _offlineStore = [];
+  final Set<String> _knownNotificationIds = {};
+  bool _initialSnapshotDone = false;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
   String? _activeUserId;
@@ -59,6 +62,8 @@ class NotificationService extends ChangeNotifier {
     }
 
     _notifications.clear();
+    _knownNotificationIds.clear();
+    _initialSnapshotDone = false;
 
     if (userId == null || userId.isEmpty) {
       _activeUserId = null;
@@ -67,7 +72,13 @@ class NotificationService extends ChangeNotifier {
     }
 
     _activeUserId = userId;
-    _notifications.addAll(_offlineStore.where((n) => n.userId == userId));
+    final offlineForUser = _offlineStore
+        .where((n) => n.userId == userId)
+        .toList();
+    _notifications.addAll(offlineForUser);
+    for (final n in offlineForUser) {
+      _knownNotificationIds.add(n.id);
+    }
     _sortDesc(_notifications);
     notifyListeners();
 
@@ -84,6 +95,21 @@ class NotificationService extends ChangeNotifier {
             .map((doc) => AppNotification.fromMap(doc.data(), docId: doc.id))
             .toList();
         _sortDesc(loaded);
+
+        if (!_initialSnapshotDone) {
+          _initialSnapshotDone = true;
+          for (final n in loaded) {
+            _knownNotificationIds.add(n.id);
+          }
+        } else {
+          for (final n in loaded) {
+            if (_knownNotificationIds.add(n.id) &&
+                !n.isRead &&
+                n.type != NotificationTypes.reminder) {
+              unawaited(LocalNotificationService().showAppNotification(n));
+            }
+          }
+        }
 
         _notifications
           ..clear()
@@ -145,9 +171,13 @@ class NotificationService extends ChangeNotifier {
 
     _offlineStore.insert(0, notification);
     if (_activeUserId == userId) {
+      _knownNotificationIds.add(id);
       _notifications.insert(0, notification);
       _sortDesc(_notifications);
       notifyListeners();
+      if (type != NotificationTypes.reminder) {
+        unawaited(LocalNotificationService().showAppNotification(notification));
+      }
     }
 
     final ref = _notificationsRef;

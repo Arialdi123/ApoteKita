@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../models/medication_reminder.dart';
 import '../../services/auth_service.dart';
+import '../../services/local_notification_service.dart';
 import '../../services/reminder_service.dart';
 
 class MedicationReminderScreen extends StatefulWidget {
@@ -146,6 +147,46 @@ class _MedicationReminderScreenState extends State<MedicationReminderScreen> {
                                     ),
                                   ),
                                 ],
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  onTap: () async {
+                                    await LocalNotificationService()
+                                        .requestPermissions();
+                                    _reminderService.triggerNow(item);
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.green.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          AppIcons.notifications_rounded,
+                                          size: 13,
+                                          color: AppColors.green,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Tes Alarm',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.green,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -378,6 +419,9 @@ class _MedicationReminderScreenState extends State<MedicationReminderScreen> {
                     ElevatedButton(
                       onPressed: () async {
                         if (!formKey.currentState!.validate()) return;
+                        await LocalNotificationService().requestPermissions(
+                          requestExactAlarm: true,
+                        );
                         if (existing == null) {
                           await _reminderService.addReminder(
                             medicineName: medCtrl.text,

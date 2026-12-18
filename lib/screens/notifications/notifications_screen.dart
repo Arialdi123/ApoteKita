@@ -22,6 +22,8 @@ class NotificationsScreen extends StatelessWidget {
         return AppIcons.chat_bubble_rounded;
       case NotificationTypes.lowStock:
         return AppIcons.warning_amber_rounded;
+      case NotificationTypes.reminder:
+        return AppIcons.alarm_rounded;
       default:
         return AppIcons.notifications_rounded;
     }
@@ -37,6 +39,8 @@ class NotificationsScreen extends StatelessWidget {
         return AppColors.cyan;
       case NotificationTypes.lowStock:
         return AppColors.error;
+      case NotificationTypes.reminder:
+        return AppColors.cyan;
       default:
         return AppColors.green;
     }
@@ -118,6 +122,10 @@ class NotificationsScreen extends StatelessWidget {
         } else {
           Navigator.of(context).pushNamed(AppRoutes.catalog);
         }
+        break;
+
+      case NotificationTypes.reminder:
+        Navigator.of(context).pushNamed(AppRoutes.medicationReminder);
         break;
 
       default:
