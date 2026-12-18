@@ -5,6 +5,7 @@ import '../app/routes.dart';
 import '../app/theme.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import 'app_widgets.dart';
 
 // ─── Feedback Utility (Toast / SnackBar) ─────────────────────────────────────
 class AppFeedback {
@@ -184,20 +185,17 @@ class GoogleSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: AppColors.border, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-        ),
+    return Tactile3DButton(
+      height: 52,
+      backgroundColor: Colors.white,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 14,
+      lipDepth: 3.5,
+      onPressed: isLoading ? null : onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: isLoading
             ? const SizedBox(
                 width: 22,
@@ -222,7 +220,7 @@ class GoogleSignInButton extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF3C4043),
                         letterSpacing: 0.2,
                       ),
@@ -243,21 +241,18 @@ class PhoneSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: AppColors.border, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-        ),
-        child: const Row(
+    return Tactile3DButton(
+      height: 52,
+      backgroundColor: Colors.white,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 14,
+      lipDepth: 3.5,
+      onPressed: onPressed,
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -272,7 +267,7 @@ class PhoneSignInButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                   letterSpacing: 0.2,
                 ),
