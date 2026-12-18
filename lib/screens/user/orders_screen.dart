@@ -5,6 +5,7 @@ import '../../models/order.dart';
 import '../../models/user.dart';
 import '../../services/auth_service.dart';
 import '../../services/order_service.dart';
+import '../../widgets/app_widgets.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman Riwayat & Daftar Pesanan Saya.
@@ -217,25 +218,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
-            ElevatedButton.icon(
+            Tactile3DButton(
+              width: null,
+              height: 48,
+              borderRadius: 14,
+              lipDepth: 4.0,
               onPressed: () {
                 Navigator.of(context).pushNamed(AppRoutes.catalog);
               },
-              icon: const Icon(AppIcons.shopping_bag_outlined, size: 18),
-              label: const Text('Mulai Belanja'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandGreen,
-                foregroundColor: AppColors.textPrimary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 22),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      AppIcons.shopping_bag_outlined,
+                      size: 18,
+                      color: AppColors.textPrimary,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Mulai Belanja',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

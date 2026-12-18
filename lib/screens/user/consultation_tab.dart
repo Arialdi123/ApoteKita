@@ -10,6 +10,7 @@ import '../../services/consultation_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/cart_service.dart';
 import '../../utils/prescription_image_helper.dart';
+import '../../widgets/app_widgets.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/order_widgets.dart';
 import '../../widgets/prescription_image_preview.dart';
@@ -179,15 +180,33 @@ class _UserChatListSection extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          floatingActionButton: FloatingActionButton.extended(
-            heroTag: 'fab_user_chat',
-            backgroundColor: AppColors.brandGreen,
-            foregroundColor: AppColors.textPrimary,
+          floatingActionButton: Tactile3DButton(
+            width: null,
+            height: 50,
+            borderRadius: 16,
+            lipDepth: 4.0,
             onPressed: () => _showNewChatSheet(context),
-            icon: const Icon(AppIcons.chat_bubble_outline_rounded),
-            label: const Text(
-              'Tanya Apoteker',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    AppIcons.chat_bubble_outline_rounded,
+                    size: 20,
+                    color: AppColors.textPrimary,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Tanya Apoteker',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           body: threads.isEmpty

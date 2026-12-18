@@ -25,10 +25,6 @@ class _IntroSlideData {
   final Color secondaryAccent;
   final bool useBrandLogo;
   final IconData? heroIcon;
-  final IconData topChipIcon;
-  final String topChipLabel;
-  final IconData bottomChipIcon;
-  final String bottomChipLabel;
 
   const _IntroSlideData({
     required this.eyebrow,
@@ -38,10 +34,6 @@ class _IntroSlideData {
     required this.secondaryAccent,
     this.useBrandLogo = false,
     this.heroIcon,
-    required this.topChipIcon,
-    required this.topChipLabel,
-    required this.bottomChipIcon,
-    required this.bottomChipLabel,
   });
 }
 
@@ -56,10 +48,6 @@ class _AppIntroScreenState extends State<AppIntroScreen>
       accent: AppColors.cyan,
       secondaryAccent: AppColors.brandGreen,
       useBrandLogo: true,
-      topChipIcon: AppIcons.verified_rounded,
-      topChipLabel: 'Informasi Jelas',
-      bottomChipIcon: AppIcons.health_and_safety_rounded,
-      bottomChipLabel: 'Cek Aman',
     ),
     _IntroSlideData(
       eyebrow: 'KONSULTASI & RESEP',
@@ -69,10 +57,6 @@ class _AppIntroScreenState extends State<AppIntroScreen>
       accent: AppColors.brandGreen,
       secondaryAccent: AppColors.cyan,
       heroIcon: AppIcons.medical_information_rounded,
-      topChipIcon: AppIcons.compare_arrows_rounded,
-      topChipLabel: 'Cek Interaksi',
-      bottomChipIcon: AppIcons.chat_bubble_rounded,
-      bottomChipLabel: 'Chat Apoteker',
     ),
     _IntroSlideData(
       eyebrow: 'ORDER & PENGINGAT',
@@ -82,10 +66,6 @@ class _AppIntroScreenState extends State<AppIntroScreen>
       accent: AppColors.orange,
       secondaryAccent: AppColors.brandGreen,
       heroIcon: AppIcons.local_shipping_rounded,
-      topChipIcon: AppIcons.alarm_rounded,
-      topChipLabel: 'Pengingat Obat',
-      bottomChipIcon: AppIcons.picture_as_pdf_rounded,
-      bottomChipLabel: 'Struk PDF',
     ),
   ];
 
@@ -315,35 +295,33 @@ class _AppIntroScreenState extends State<AppIntroScreen>
           ),
           const SizedBox(height: 22),
 
-          // Tombol aksi utama flat & modern
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              key: const Key('intro_continue_button'),
-              onPressed: _handlePrimaryAction,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandGreen,
-                foregroundColor: AppColors.textPrimary,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+          // Tombol aksi utama 3D tactile ala Duolingo
+          Tactile3DButton(
+            key: const Key('intro_continue_button'),
+            height: 56,
+            borderRadius: 16,
+            lipDepth: 4.5,
+            onPressed: _handlePrimaryAction,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isLastPage ? 'Mulai Sekarang' : 'Lanjut',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.1,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.1,
+                const SizedBox(width: 8),
+                const Icon(
+                  AppIcons.arrow_forward_rounded,
+                  size: 19,
+                  color: AppColors.textPrimary,
                 ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_isLastPage ? 'Mulai Sekarang' : 'Lanjut'),
-                  const SizedBox(width: 8),
-                  const Icon(AppIcons.arrow_forward_rounded, size: 19),
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -441,141 +419,35 @@ class _SlideHeroVisual extends StatelessWidget {
         ? AppColors.cyan
         : data.accent;
 
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      height: 228,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        gradient: LinearGradient(
-          colors: [
-            data.accent.withValues(alpha: 0.09),
-            data.secondaryAccent.withValues(alpha: 0.06),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(
-          color: data.accent.withValues(alpha: 0.14),
-        ),
-      ),
+      height: 190,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Cincin dekoratif lembut
+          // Aura radial lembut tanpa garis/kotak pembungkus
           Container(
-            width: 158,
-            height: 158,
+            width: 168,
+            height: 168,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.surface.withValues(alpha: 0.75),
-                width: 1.6,
+              gradient: RadialGradient(
+                colors: [
+                  data.accent.withValues(alpha: 0.16),
+                  data.accent.withValues(alpha: 0.0),
+                ],
               ),
             ),
           ),
 
-          // Medallion utama di tengah
-          Container(
-            width: 112,
-            height: 112,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.65),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
+          // Logo / ikon utama langsung tampil terbuka tanpa box
+          data.useBrandLogo
+              ? const ApoteKitaLogo(size: 86, showText: false)
+              : Icon(
+                  data.heroIcon,
+                  size: 76,
+                  color: badgeIconColor,
                 ),
-                BoxShadow(
-                  color: data.accent.withValues(alpha: 0.14),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: data.useBrandLogo
-                ? const ApoteKitaLogo(size: 58, showText: false)
-                : Icon(
-                    data.heroIcon,
-                    size: 50,
-                    color: badgeIconColor,
-                  ),
-          ),
-
-          // Chip melayang kiri atas
-          Positioned(
-            top: 18,
-            left: 16,
-            child: _FloatingFeaturePill(
-              icon: data.topChipIcon,
-              label: data.topChipLabel,
-              color: badgeIconColor,
-            ),
-          ),
-
-          // Chip melayang kanan bawah
-          Positioned(
-            bottom: 18,
-            right: 16,
-            child: _FloatingFeaturePill(
-              icon: data.bottomChipIcon,
-              label: data.bottomChipLabel,
-              color: data.secondaryAccent == AppColors.brandGreen
-                  ? AppColors.cyan
-                  : data.secondaryAccent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FloatingFeaturePill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  const _FloatingFeaturePill({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
         ],
       ),
     );

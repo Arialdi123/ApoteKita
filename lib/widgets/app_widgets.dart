@@ -86,13 +86,103 @@ class ApoteKitaLogo extends StatelessWidget {
   }
 }
 
+// ─── Tactile 3D Button (Duolingo-style) ───────────────────────────────────────
+/// Tombol 3D tactile bergaya Duolingo dengan bibir bawah lebih gelap
+/// yang turun membal saat ditekan.
+class Tactile3DButton extends StatefulWidget {
+  final VoidCallback? onPressed;
+  final Widget child;
+  final double? height;
+  final double? width;
+  final Color backgroundColor;
+  final Color lipColor;
+  final Color? borderColor;
+  final double borderWidth;
+  final double borderRadius;
+  final double lipDepth;
+
+  const Tactile3DButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.height = 54,
+    this.width = double.infinity,
+    this.backgroundColor = AppColors.brandGreen,
+    this.lipColor = const Color(0xFF4EB810),
+    this.borderColor,
+    this.borderWidth = 1.4,
+    this.borderRadius = 14,
+    this.lipDepth = 4.0,
+  });
+
+  @override
+  State<Tactile3DButton> createState() => _Tactile3DButtonState();
+}
+
+class _Tactile3DButtonState extends State<Tactile3DButton> {
+  bool _isPressed = false;
+
+  void _setPressed(bool value) {
+    if (_isPressed == value) return;
+    setState(() => _isPressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final radius = BorderRadius.circular(widget.borderRadius);
+
+    final buttonBox = SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: enabled ? widget.lipColor : AppColors.border,
+          borderRadius: radius,
+        ),
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 65),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.only(
+            top: _isPressed ? widget.lipDepth : 0,
+            bottom: _isPressed ? 0 : widget.lipDepth,
+          ),
+          child: Material(
+            color: enabled ? widget.backgroundColor : AppColors.disabled,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: widget.borderColor != null
+                  ? BorderSide(
+                      color: enabled ? widget.borderColor! : AppColors.border,
+                      width: widget.borderWidth,
+                    )
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Center(child: widget.child),
+          ),
+        ),
+      ),
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: enabled ? (_) => _setPressed(true) : null,
+      onTapUp: enabled ? (_) => _setPressed(false) : null,
+      onTapCancel: enabled ? () => _setPressed(false) : null,
+      onTap: widget.onPressed,
+      child: widget.width == null ? IntrinsicWidth(child: buttonBox) : buttonBox,
+    );
+  }
+}
+
 // ─── Gradient Button ─────────────────────────────────────────────────────────
-/// Tombol dengan gradient brand ApoteKita.
-class GradientButton extends StatefulWidget {
+/// Tombol aksi utama ApoteKita bergaya 3D tactile.
+class GradientButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
-  final double height;
+  final double? height;
 
   const GradientButton({
     super.key,
@@ -103,86 +193,30 @@ class GradientButton extends StatefulWidget {
   });
 
   @override
-  State<GradientButton> createState() => _GradientButtonState();
-}
-
-class _GradientButtonState extends State<GradientButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 120),
-      lowerBound: 0.97,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-    _scale = _controller;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onTapDown(_) => _controller.reverse();
-  void _onTapUp(_) => _controller.forward();
-  void _onTapCancel() => _controller.forward();
-
-  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      onTap: widget.isLoading ? null : widget.onPressed,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          height: widget.height,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: widget.onPressed == null || widget.isLoading
-                ? AppColors.disabled
-                : AppColors.brandGreen,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              if (widget.onPressed != null && !widget.isLoading)
-                BoxShadow(
-                  color: AppColors.brandGreenShadow,
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
+    return Tactile3DButton(
+      height: height,
+      onPressed: isLoading ? null : onPressed,
+      child: isLoading
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppColors.textPrimary,
                 ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: widget.isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      AppColors.textPrimary,
-                    ),
-                  ),
-                )
-              : Text(
-                  widget.label,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-        ),
-      ),
+              ),
+            )
+          : Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.3,
+              ),
+            ),
     );
   }
 }

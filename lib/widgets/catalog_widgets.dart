@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../models/medicine.dart';
+import 'app_widgets.dart';
 
 // ─── Medicine Card ─────────────────────────────────────────────────────────────
 /// Card obat untuk grid/list di halaman katalog dan home.
@@ -38,36 +39,30 @@ class MedicineCard extends StatelessWidget {
 
   // Versi lengkap untuk grid katalog
   Widget _buildFull(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
+    return Tactile3DButton(
+      onPressed: onTap,
+      height: double.infinity,
+      width: double.infinity,
+      backgroundColor: AppColors.surface,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 16,
+      lipDepth: 3.5,
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Gambar/icon area
             Container(
-              height: 100,
-              decoration: BoxDecoration(
-                color: AppColors.green.withValues(alpha: 0.08),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(16),
-                ),
-              ),
+              width: double.infinity,
+              height: 92,
+              color: AppColors.green.withValues(alpha: 0.08),
               child: Center(
                 child: Icon(
                   _resolveIcon(medicine.imageIcon),
-                  size: 48,
+                  size: 46,
                   color: AppColors.green,
                 ),
               ),
@@ -165,59 +160,58 @@ class MedicineCard extends StatelessWidget {
 
   // Versi ringkas (horizontal) untuk home
   Widget _buildCompact(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 160,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Icon
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+    return Tactile3DButton(
+      onPressed: onTap,
+      width: 160,
+      height: null,
+      backgroundColor: AppColors.surface,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 16,
+      lipDepth: 3.5,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Icon
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.green.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  _resolveIcon(medicine.imageIcon),
+                  size: 28,
+                  color: AppColors.green,
+                ),
               ),
-              child: Icon(
-                _resolveIcon(medicine.imageIcon),
-                size: 28,
-                color: AppColors.green,
+              const SizedBox(height: 8),
+              Text(
+                medicine.name,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              medicine.name,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+              const SizedBox(height: 4),
+              Text(
+                medicine.formattedPrice,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.green,
+                ),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              medicine.formattedPrice,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.green,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -319,186 +313,180 @@ class EducationCard extends StatelessWidget {
   }
 
   Widget _buildFull(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Icon area
-            Container(
-              width: 80,
-              height: 90,
-              decoration: BoxDecoration(
-                color: AppColors.cyan.withValues(alpha: 0.1),
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(16),
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  _resolveIcon(iconName),
-                  size: 36,
-                  color: AppColors.cyan,
-                ),
+    return Tactile3DButton(
+      onPressed: onTap,
+      height: null,
+      width: double.infinity,
+      backgroundColor: AppColors.surface,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 16,
+      lipDepth: 3.5,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Icon area
+          Container(
+            width: 80,
+            height: 90,
+            decoration: BoxDecoration(
+              color: AppColors.cyan.withValues(alpha: 0.1),
+              borderRadius: const BorderRadius.only(
+                bottomRight: Radius.circular(14),
               ),
             ),
+            child: Center(
+              child: Icon(
+                _resolveIcon(iconName),
+                size: 36,
+                color: AppColors.cyan,
+              ),
+            ),
+          ),
 
-            // Konten
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Kategori badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+          // Konten
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Kategori badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.green.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      category,
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.green,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+
+                  const SizedBox(height: 5),
+
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    summary,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Row(
+                    children: [
+                      const Icon(
+                        AppIcons.calendar_today_outlined,
+                        size: 10,
+                        color: AppColors.textHint,
                       ),
-                      child: Text(
-                        category,
+                      const SizedBox(width: 4),
+                      Text(
+                        datePublished,
                         style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.green,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    Text(
-                      summary,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                        height: 1.4,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    Row(
-                      children: [
-                        const Icon(
-                          AppIcons.calendar_today_outlined,
-                          size: 10,
+                          fontSize: 10,
                           color: AppColors.textHint,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          datePublished,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textHint,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
+          ),
 
-            const Padding(
-              padding: EdgeInsets.only(right: 12, top: 12),
-              child: Icon(
-                AppIcons.arrow_forward_ios,
-                size: 12,
-                color: AppColors.textHint,
-              ),
+          const Padding(
+            padding: EdgeInsets.only(right: 12, top: 12),
+            child: Icon(
+              AppIcons.arrow_forward_ios,
+              size: 12,
+              color: AppColors.textHint,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildCompact(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 200,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.cyan.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+    return Tactile3DButton(
+      onPressed: onTap,
+      width: 200,
+      height: null,
+      backgroundColor: AppColors.surface,
+      lipColor: const Color(0xFFD5DCE4),
+      borderColor: AppColors.border,
+      borderWidth: 1.3,
+      borderRadius: 16,
+      lipDepth: 3.5,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: AppColors.cyan.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  _resolveIcon(iconName),
+                  size: 24,
+                  color: AppColors.cyan,
+                ),
               ),
-              child: Icon(
-                _resolveIcon(iconName),
-                size: 24,
-                color: AppColors.cyan,
+              const SizedBox(height: 6),
+              Text(
+                category,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.cyan,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              category,
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: AppColors.cyan,
+              const SizedBox(height: 3),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

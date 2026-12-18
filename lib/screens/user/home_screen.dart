@@ -356,17 +356,22 @@ class _BerandaTabState extends State<_BerandaTab> {
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: InkWell(
-              onTap: () => Navigator.of(context).pushNamed(s.route),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+            child: Tactile3DButton(
+              height: null,
+              backgroundColor: AppColors.surface,
+              lipColor: const Color(0xFFD5DCE4),
+              borderColor: AppColors.border,
+              borderWidth: 1.3,
+              borderRadius: 16,
+              lipDepth: 3.5,
+              onPressed: () => Navigator.of(context).pushNamed(s.route),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 11,
+                  horizontal: 6,
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -440,21 +445,26 @@ class _BerandaTabState extends State<_BerandaTab> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.textPrimary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Jelajahi Katalog →',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                  Tactile3DButton(
+                    width: null,
+                    height: 38,
+                    backgroundColor: Colors.white,
+                    lipColor: const Color(0xFFD5DCE4),
+                    borderColor: Colors.white,
+                    borderWidth: 1.0,
+                    borderRadius: 12,
+                    lipDepth: 3.5,
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.catalog),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14),
+                      child: Text(
+                        'Jelajahi Katalog →',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -528,37 +538,34 @@ class _BerandaTabState extends State<_BerandaTab> {
       itemBuilder: (context, i) {
         final cat = _quickCategories[i];
         final color = cat['color'] as Color;
-        return GestureDetector(
-          onTap: () => _goToCatalogWithFilter(cat['cat'] as String),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
+        return Tactile3DButton(
+          height: null,
+          backgroundColor: AppColors.surface,
+          lipColor: const Color(0xFFD5DCE4),
+          borderColor: AppColors.border,
+          borderWidth: 1.3,
+          borderRadius: 16,
+          lipDepth: 3.5,
+          onPressed: () => _goToCatalogWithFilter(cat['cat'] as String),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(cat['icon'] as IconData, color: color, size: 26),
+                  child: Icon(cat['icon'] as IconData, color: color, size: 24),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   cat['label'] as String,
                   style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                   textAlign: TextAlign.center,
@@ -687,7 +694,8 @@ class _ProfilTab extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: (user?.photoUrl != null &&
+                    child:
+                        (user?.photoUrl != null &&
                             user!.photoUrl!.startsWith('http'))
                         ? Image.network(
                             user.photoUrl!,
@@ -780,64 +788,65 @@ class _ProfilTab extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: Column(
-        children: [
-          if (!isGuest) ...[
+          children: [
+            if (!isGuest) ...[
+              _buildMenuItem(
+                icon: AppIcons.person_outline_rounded,
+                label: 'Edit Profil & Alamat',
+                onTap: () => _showEditProfileDialog(context),
+              ),
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+              _buildMenuItem(
+                icon: AppIcons.alarm_rounded,
+                label: 'Pengingat Jadwal Minum Obat',
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.medicationReminder),
+              ),
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+              _buildMenuItem(
+                icon: AppIcons.warning_amber_rounded,
+                label: 'Riwayat Alergi Obat',
+                onTap: () => _showAllergiesDialog(context),
+              ),
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+            ],
             _buildMenuItem(
-              icon: AppIcons.person_outline_rounded,
-              label: 'Edit Profil & Alamat',
-              onTap: () => _showEditProfileDialog(context),
+              icon: AppIcons.smart_toy_outlined,
+              label: 'Asisten Virtual (Chatbot)',
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.chatbot),
             ),
             const Divider(height: 1, color: AppColors.border, indent: 56),
             _buildMenuItem(
-              icon: AppIcons.alarm_rounded,
-              label: 'Pengingat Jadwal Minum Obat',
-              onTap: () => Navigator.of(context)
-                  .pushNamed(AppRoutes.medicationReminder),
+              icon: AppIcons.help_outline_rounded,
+              label: 'Pusat Bantuan (FAQ)',
+              onTap: () => _showFaqSheet(context),
             ),
-            const Divider(height: 1, color: AppColors.border, indent: 56),
-            _buildMenuItem(
-              icon: AppIcons.warning_amber_rounded,
-              label: 'Riwayat Alergi Obat',
-              onTap: () => _showAllergiesDialog(context),
-            ),
-            const Divider(height: 1, color: AppColors.border, indent: 56),
+            if (!isGuest) ...[
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+              _buildMenuItem(
+                icon: AppIcons.lock_outline,
+                label: 'Keamanan Akun & Ubah Password',
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.changePassword),
+              ),
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+              _buildMenuItem(
+                icon: AppIcons.logout_rounded,
+                label: 'Keluar',
+                color: AppColors.error,
+                onTap: () => showLogoutConfirmDialog(context),
+              ),
+            ] else ...[
+              const Divider(height: 1, color: AppColors.border, indent: 56),
+              _buildMenuItem(
+                icon: AppIcons.login_rounded,
+                label: 'Masuk / Daftar Akun',
+                color: AppColors.cyan,
+                onTap: () => AuthService().exitGuestMode(),
+              ),
+            ],
           ],
-          _buildMenuItem(
-            icon: AppIcons.smart_toy_outlined,
-            label: 'Asisten Virtual (Chatbot)',
-            onTap: () => Navigator.of(context).pushNamed(AppRoutes.chatbot),
-          ),
-          const Divider(height: 1, color: AppColors.border, indent: 56),
-          _buildMenuItem(
-            icon: AppIcons.help_outline_rounded,
-            label: 'Pusat Bantuan (FAQ)',
-            onTap: () => _showFaqSheet(context),
-          ),
-          if (!isGuest) ...[
-            const Divider(height: 1, color: AppColors.border, indent: 56),
-            _buildMenuItem(
-              icon: AppIcons.lock_outline,
-              label: 'Keamanan Akun & Ubah Password',
-              onTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.changePassword),
-            ),
-            const Divider(height: 1, color: AppColors.border, indent: 56),
-            _buildMenuItem(
-              icon: AppIcons.logout_rounded,
-              label: 'Keluar',
-              color: AppColors.error,
-              onTap: () => showLogoutConfirmDialog(context),
-            ),
-          ] else ...[
-            const Divider(height: 1, color: AppColors.border, indent: 56),
-            _buildMenuItem(
-              icon: AppIcons.login_rounded,
-              label: 'Masuk / Daftar Akun',
-              color: AppColors.cyan,
-              onTap: () => AuthService().exitGuestMode(),
-            ),
-          ],
-        ],
         ),
       ),
     );

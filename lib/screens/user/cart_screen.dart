@@ -7,6 +7,7 @@ import '../../services/cart_service.dart';
 import '../../services/interaction_service.dart';
 import '../../services/medicine_service.dart';
 import '../../utils/allergy_checker.dart';
+import '../../widgets/app_widgets.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman Keranjang Belanja
@@ -398,28 +399,37 @@ class _CartScreenState extends State<CartScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
+            Tactile3DButton(
+              width: null,
+              height: 50,
+              borderRadius: 14,
+              lipDepth: 4.0,
               onPressed: () {
                 Navigator.of(context).pushNamedAndRemoveUntil(
                   AppRoutes.catalog,
                   (route) => route.isFirst,
                 );
               },
-              icon: const Icon(AppIcons.search_rounded),
-              label: const Text('Lihat Katalog'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandGreen,
-                foregroundColor: AppColors.textPrimary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      AppIcons.search_rounded,
+                      size: 19,
+                      color: AppColors.textPrimary,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Lihat Katalog',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
