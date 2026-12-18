@@ -11,6 +11,7 @@ const List<Medicine> dummyMedicines = [
     price: 5000,
     stock: 150,
     imageIcon: 'medication',
+    imageUrl: 'assets/medicines/med-001.jpg',
     description:
         'Paracetamol adalah obat analgesik dan antipiretik yang digunakan untuk meredakan nyeri ringan hingga sedang dan menurunkan demam. Merupakan salah satu obat yang paling umum dan aman digunakan.',
     indication:
@@ -32,6 +33,7 @@ const List<Medicine> dummyMedicines = [
     price: 8000,
     stock: 80,
     imageIcon: 'medication_liquid',
+    imageUrl: 'assets/medicines/med-002.jpg',
     description:
         'Ibuprofen adalah obat anti-inflamasi nonsteroid (NSAID) yang digunakan untuk meredakan nyeri, peradangan, dan demam. Bekerja dengan menghambat enzim siklooksigenase (COX).',
     indication:
@@ -54,6 +56,7 @@ const List<Medicine> dummyMedicines = [
     price: 22000,
     stock: 60,
     imageIcon: 'local_pharmacy',
+    imageUrl: 'assets/medicines/med-003.jpg',
     description:
         'OBH Combi adalah obat batuk kombinasi yang mengandung ekspektoran untuk mengencerkan dahak dan memudahkan pengeluarannya dari saluran napas.',
     indication: 'Batuk berdahak, batuk produktif, bronkitis ringan.',
@@ -75,6 +78,7 @@ const List<Medicine> dummyMedicines = [
     price: 28000,
     stock: 45,
     imageIcon: 'local_pharmacy',
+    imageUrl: 'assets/medicines/med-004.jpg',
     description:
         'Obat batuk kering yang bekerja menekan refleks batuk. Cocok untuk batuk tidak berdahak yang mengganggu aktivitas dan tidur.',
     indication: 'Batuk kering, batuk tidak produktif, batuk akibat iritasi.',
@@ -95,6 +99,7 @@ const List<Medicine> dummyMedicines = [
     price: 15000,
     stock: 100,
     imageIcon: 'medical_services',
+    imageUrl: 'assets/medicines/med-005.jpg',
     description:
         'Decolgen adalah obat kombinasi untuk mengatasi gejala flu seperti pilek, hidung tersumbat, bersin, demam, dan sakit kepala secara bersamaan.',
     indication:
@@ -115,6 +120,7 @@ const List<Medicine> dummyMedicines = [
     price: 12000,
     stock: 75,
     imageIcon: 'medical_services',
+    imageUrl: 'assets/medicines/med-006.jpg',
     description:
         'Rhinofed mengandung pseudoefedrin sebagai dekongestan dan triprolidine sebagai antihistamin untuk mengatasi gejala alergi dan flu.',
     indication:
@@ -135,6 +141,7 @@ const List<Medicine> dummyMedicines = [
     price: 25000,
     stock: 200,
     imageIcon: 'health_and_safety',
+    imageUrl: 'assets/medicines/med-007.jpg',
     description:
         'Vitamin C (asam askorbat) adalah antioksidan penting yang berperan dalam pembentukan kolagen, meningkatkan daya tahan tubuh, dan membantu penyerapan zat besi.',
     indication:
@@ -156,6 +163,7 @@ const List<Medicine> dummyMedicines = [
     price: 35000,
     stock: 120,
     imageIcon: 'health_and_safety',
+    imageUrl: 'assets/medicines/med-008.jpg',
     description:
         'Vitamin D3 (cholecalciferol) penting untuk kesehatan tulang, gigi, dan sistem imun. Membantu penyerapan kalsium dan fosfor dari makanan.',
     indication:
@@ -176,6 +184,7 @@ const List<Medicine> dummyMedicines = [
     price: 18000,
     stock: 160,
     imageIcon: 'health_and_safety',
+    imageUrl: 'assets/medicines/med-009.jpg',
     description:
         'Kombinasi vitamin B yang esensial untuk metabolisme energi, fungsi saraf, pembentukan sel darah merah, dan kesehatan kulit.',
     indication:
@@ -197,6 +206,7 @@ const List<Medicine> dummyMedicines = [
     price: 30000,
     stock: 90,
     imageIcon: 'spa',
+    imageUrl: 'assets/medicines/med-010.jpg',
     description:
         'Zinc (seng) adalah mineral esensial yang berperan dalam imunitas, penyembuhan luka, pertumbuhan, dan metabolisme. Penting untuk produksi hormon dan enzim.',
     indication:
@@ -216,6 +226,7 @@ const List<Medicine> dummyMedicines = [
     price: 85000,
     stock: 50,
     imageIcon: 'spa',
+    imageUrl: 'assets/medicines/med-011.jpg',
     description:
         'Suplemen minyak ikan kaya asam lemak omega-3 (EPA dan DHA) yang mendukung kesehatan jantung, otak, dan mengurangi peradangan.',
     indication:
@@ -236,6 +247,7 @@ const List<Medicine> dummyMedicines = [
     price: 45000,
     stock: 70,
     imageIcon: 'child_care',
+    imageUrl: 'assets/medicines/med-012.jpg',
     description:
         'Suplemen multivitamin berbasis madu untuk anak yang membantu memenuhi kebutuhan vitamin dan mineral harian untuk mendukung pertumbuhan optimal.',
     indication:
@@ -257,6 +269,7 @@ const List<Medicine> dummyMedicines = [
     price: 8000,
     stock: 130,
     imageIcon: 'local_pharmacy',
+    imageUrl: 'assets/medicines/med-013.jpg',
     description:
         'Antasida menetralkan asam lambung berlebih untuk meredakan nyeri ulu hati, kembung, dan maag secara cepat.',
     indication:
@@ -277,6 +290,7 @@ const List<Medicine> dummyMedicines = [
     price: 15000,
     stock: 40,
     imageIcon: 'medication',
+    imageUrl: 'assets/medicines/med-014.jpg',
     description:
         'Amoxicillin adalah antibiotik golongan penisilin yang digunakan untuk mengobati berbagai infeksi bakteri. Harus digunakan sesuai resep dokter.',
     indication:
@@ -298,6 +312,7 @@ const List<Medicine> dummyMedicines = [
     price: 12000,
     stock: 85,
     imageIcon: 'local_pharmacy',
+    imageUrl: 'assets/medicines/med-015.jpg',
     description:
         'Loperamide mengurangi gerakan usus berlebihan sehingga membantu mengatasi diare akut. Bekerja secara lokal di usus.',
     indication: 'Diare akut non-spesifik, diare perjalanan.',
@@ -318,6 +333,7 @@ const List<Medicine> dummyMedicines = [
     price: 5000,
     stock: 200,
     imageIcon: 'medication',
+    imageUrl: 'assets/medicines/med-016.jpg',
     description:
         'CTM adalah antihistamin generasi pertama yang digunakan untuk mengatasi reaksi alergi. Merupakan salah satu obat alergi paling terjangkau.',
     indication:
@@ -337,6 +353,7 @@ const List<Medicine> dummyMedicines = [
     price: 18000,
     stock: 95,
     imageIcon: 'medication',
+    imageUrl: 'assets/medicines/med-017.jpg',
     description:
         'Cetirizine adalah antihistamin generasi kedua yang lebih selektif dengan efek kantuk yang minimal dibandingkan generasi pertama.',
     indication:
@@ -357,6 +374,7 @@ const List<Medicine> dummyMedicines = [
     price: 12000,
     stock: 65,
     imageIcon: 'spa',
+    imageUrl: 'assets/medicines/med-018.jpg',
     description:
         'Krim hydrocortisone adalah kortikosteroid topikal ringan yang efektif untuk mengurangi peradangan dan gatal pada kulit.',
     indication:
@@ -376,6 +394,7 @@ const List<Medicine> dummyMedicines = [
     price: 20000,
     stock: 0,
     imageIcon: 'spa',
+    imageUrl: 'assets/medicines/med-019.jpg',
     description:
         'Betamethasone adalah kortikosteroid topikal potensi sedang-tinggi yang digunakan untuk kondisi kulit inflamasi yang lebih berat.',
     indication:
@@ -396,6 +415,7 @@ const List<Medicine> dummyMedicines = [
     price: 10000,
     stock: 110,
     imageIcon: 'medication',
+    imageUrl: 'assets/medicines/med-020.jpg',
     description:
         'Bodrex Migra adalah obat pereda sakit kepala dan migrain yang mengandung kombinasi paracetamol dan kafein untuk efek yang lebih cepat.',
     indication:

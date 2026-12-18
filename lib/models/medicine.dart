@@ -7,6 +7,7 @@ class Medicine {
   final int price; // dalam Rupiah
   final int stock;
   final String imageIcon; // nama icon Material (gunakan IconData key)
+  final String imageUrl; // asset lokal ('assets/...') atau URL gambar produk
   final String description;
   final String indication;
   final String ingredients;
@@ -25,6 +26,7 @@ class Medicine {
     required this.price,
     required this.stock,
     required this.imageIcon,
+    this.imageUrl = '',
     required this.description,
     required this.indication,
     required this.ingredients,
@@ -36,6 +38,34 @@ class Medicine {
     this.unit = 'Strip / Botol',
     this.requiresPrescription = false,
   });
+
+  static const Map<String, String> defaultAssetsById = {
+    'med-001': 'assets/medicines/med-001.jpg',
+    'med-002': 'assets/medicines/med-002.jpg',
+    'med-003': 'assets/medicines/med-003.jpg',
+    'med-004': 'assets/medicines/med-004.jpg',
+    'med-005': 'assets/medicines/med-005.jpg',
+    'med-006': 'assets/medicines/med-006.jpg',
+    'med-007': 'assets/medicines/med-007.jpg',
+    'med-008': 'assets/medicines/med-008.jpg',
+    'med-009': 'assets/medicines/med-009.jpg',
+    'med-010': 'assets/medicines/med-010.jpg',
+    'med-011': 'assets/medicines/med-011.jpg',
+    'med-012': 'assets/medicines/med-012.jpg',
+    'med-013': 'assets/medicines/med-013.jpg',
+    'med-014': 'assets/medicines/med-014.jpg',
+    'med-015': 'assets/medicines/med-015.jpg',
+    'med-016': 'assets/medicines/med-016.jpg',
+    'med-017': 'assets/medicines/med-017.jpg',
+    'med-018': 'assets/medicines/med-018.jpg',
+    'med-019': 'assets/medicines/med-019.jpg',
+    'med-020': 'assets/medicines/med-020.jpg',
+  };
+
+  /// Mengembalikan path asset atau URL gambar produk (fallback otomatis untuk
+  /// dokumen Firestore lama yang belum menyimpan field `imageUrl`).
+  String get resolvedImageUrl =>
+      imageUrl.trim().isNotEmpty ? imageUrl.trim() : (defaultAssetsById[id] ?? '');
 
   String get displayGenericName =>
       genericName.isNotEmpty ? genericName : ingredients;
@@ -63,6 +93,9 @@ class Medicine {
       price: (map['price'] as num?)?.toInt() ?? 0,
       stock: (map['stock'] as num?)?.toInt() ?? 0,
       imageIcon: map['imageIcon'] ?? 'medication',
+      imageUrl: (map['imageUrl']?.toString().trim().isNotEmpty == true)
+          ? map['imageUrl'].toString().trim()
+          : (defaultAssetsById[map['id'] ?? ''] ?? ''),
       description: map['description'] ?? '',
       indication: map['indication'] ?? '',
       ingredients: map['ingredients'] ?? '',
@@ -85,6 +118,7 @@ class Medicine {
       'price': price,
       'stock': stock,
       'imageIcon': imageIcon,
+      'imageUrl': imageUrl,
       'description': description,
       'indication': indication,
       'ingredients': ingredients,

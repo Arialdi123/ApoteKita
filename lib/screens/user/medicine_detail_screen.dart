@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../services/medicine_service.dart';
 import '../../services/cart_service.dart';
 import '../../utils/allergy_checker.dart';
+import '../../widgets/catalog_widgets.dart';
 import '../../widgets/order_widgets.dart';
 
 /// Halaman detail informasi obat.
@@ -192,18 +193,17 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Thumbnail 72x72
-                      Container(
+                      MedicineImage(
+                        medicine: med,
                         width: 72,
                         height: 72,
-                        decoration: BoxDecoration(
-                          color: AppColors.brandGreen,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          _resolveIcon(med.imageIcon),
-                          size: 36,
-                          color: AppColors.textPrimary,
-                        ),
+                        fit: BoxFit.cover,
+                        iconSize: 36,
+                        backgroundColor: med.resolvedImageUrl.isNotEmpty
+                            ? const Color(0xFFF3FBF8)
+                            : AppColors.brandGreen,
+                        iconColor: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -635,29 +635,45 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(color: AppColors.green),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 40),
-                      Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: AppColors.textPrimary.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _resolveIcon(_medicine!.imageIcon),
-                          size: 60,
-                          color: AppColors.textPrimary,
+              background: _medicine!.resolvedImageUrl.isNotEmpty
+                  ? Container(
+                      color: const Color(0xFFF3FBF8),
+                      padding: const EdgeInsets.only(top: 32, bottom: 8),
+                      child: MedicineImage(
+                        medicine: _medicine!,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.contain,
+                        iconSize: 60,
+                        backgroundColor: const Color(0xFFF3FBF8),
+                        iconColor: AppColors.textPrimary,
+                      ),
+                    )
+                  : Container(
+                      decoration: const BoxDecoration(color: AppColors.green),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox(height: 40),
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: AppColors.textPrimary.withValues(
+                                  alpha: 0.08,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                _resolveIcon(_medicine!.imageIcon),
+                                size: 60,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ),
 

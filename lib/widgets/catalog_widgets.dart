@@ -3,6 +3,88 @@ import '../app/theme.dart';
 import '../models/medicine.dart';
 import 'app_widgets.dart';
 
+// ─── Medicine Image (Reusable) ────────────────────────────────────────────────
+/// Menampilkan gambar obat (asset lokal `assets/...` atau URL jaringan)
+/// dengan fallback otomatis ke ikon Material jika kosong atau gagal dimuat.
+class MedicineImage extends StatelessWidget {
+  final Medicine medicine;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final double iconSize;
+  final Color? backgroundColor;
+  final Color? iconColor;
+  final BorderRadius? borderRadius;
+
+  const MedicineImage({
+    super.key,
+    required this.medicine,
+    this.width,
+    this.height,
+    this.fit = BoxFit.contain,
+    this.iconSize = 44,
+    this.backgroundColor,
+    this.iconColor,
+    this.borderRadius,
+  });
+
+  Widget _buildFallback() {
+    return Container(
+      width: width,
+      height: height,
+      color: backgroundColor ?? AppColors.green.withValues(alpha: 0.08),
+      alignment: Alignment.center,
+      child: Icon(
+        MedicineCard._resolveIcon(medicine.imageIcon),
+        size: iconSize,
+        color: iconColor ?? AppColors.green,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final source = medicine.resolvedImageUrl;
+    final bg = backgroundColor ?? const Color(0xFFF3FBF8);
+
+    Widget content;
+    if (source.isEmpty) {
+      content = _buildFallback();
+    } else if (source.startsWith('http://') || source.startsWith('https://')) {
+      content = Container(
+        width: width,
+        height: height,
+        color: bg,
+        child: Image.network(
+          source,
+          width: width,
+          height: height,
+          fit: fit,
+          errorBuilder: (_, _, _) => _buildFallback(),
+        ),
+      );
+    } else {
+      content = Container(
+        width: width,
+        height: height,
+        color: bg,
+        child: Image.asset(
+          source,
+          width: width,
+          height: height,
+          fit: fit,
+          errorBuilder: (_, _, _) => _buildFallback(),
+        ),
+      );
+    }
+
+    if (borderRadius != null) {
+      return ClipRRect(borderRadius: borderRadius!, child: content);
+    }
+    return content;
+  }
+}
+
 // ─── Medicine Card ─────────────────────────────────────────────────────────────
 /// Card obat untuk grid/list di halaman katalog dan home.
 class MedicineCard extends StatelessWidget {
@@ -55,16 +137,17 @@ class MedicineCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Gambar/icon area
-            Container(
+            MedicineImage(
+              medicine: medicine,
               width: double.infinity,
               height: 92,
-              color: AppColors.green.withValues(alpha: 0.08),
-              child: Center(
-                child: Icon(
-                  _resolveIcon(medicine.imageIcon),
-                  size: 46,
-                  color: AppColors.green,
-                ),
+              fit: BoxFit.contain,
+              iconSize: 46,
+              backgroundColor: medicine.resolvedImageUrl.isNotEmpty
+                  ? const Color(0xFFF3FBF8)
+                  : AppColors.green.withValues(alpha: 0.08),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14.5),
               ),
             ),
 
@@ -177,18 +260,17 @@ class MedicineCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Icon
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  _resolveIcon(medicine.imageIcon),
-                  size: 28,
-                  color: AppColors.green,
-                ),
+              // Thumbnail gambar / icon
+              MedicineImage(
+                medicine: medicine,
+                width: 54,
+                height: 54,
+                fit: BoxFit.cover,
+                iconSize: 28,
+                backgroundColor: medicine.resolvedImageUrl.isNotEmpty
+                    ? const Color(0xFFF3FBF8)
+                    : AppColors.green.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
               ),
               const SizedBox(height: 8),
               Text(
