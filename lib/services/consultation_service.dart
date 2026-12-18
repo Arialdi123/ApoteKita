@@ -20,12 +20,160 @@ class ConsultationService extends ChangeNotifier {
   final List<PrescriptionRequest> _offlinePrescriptions = [];
   final List<ConsultationThread> _offlineThreads = [];
 
+  final Map<String, PrescriptionRequest> _localPrescriptionOverrides = {};
+  final Map<String, int> _prescOverrideVersions = {};
+  final Map<String, ConsultationThread> _localThreadOverrides = {};
+  final Map<String, int> _threadOverrideVersions = {};
+
   String? _activeUserId;
   bool _isApotekerOrAdmin = false;
   int _sessionEpoch = 0;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _prescriptionsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _consultationsSub;
+
+  PrescriptionRequest _clonePrescription(PrescriptionRequest p) {
+    return PrescriptionRequest(
+      id: p.id,
+      userId: p.userId,
+      userName: p.userName,
+      doctorName: p.doctorName,
+      clinicName: p.clinicName,
+      notes: p.notes,
+      requestedMedicineIds: List<String>.from(p.requestedMedicineIds),
+      approvedMedicineIds: List<String>.from(p.approvedMedicineIds),
+      pharmacistNote: p.pharmacistNote,
+      validatedBy: p.validatedBy,
+      status: p.status,
+      createdAt: p.createdAt,
+      isOrdered: p.isOrdered,
+      imageUrl: p.imageUrl,
+      imageBase64: p.imageBase64,
+      customTotalPrice: p.customTotalPrice,
+      prescriptionItemsSummary: p.prescriptionItemsSummary,
+    );
+  }
+
+  ConsultationThread _cloneThread(ConsultationThread t) {
+    return ConsultationThread(
+      id: t.id,
+      userId: t.userId,
+      userName: t.userName,
+      topic: t.topic,
+      isResolved: t.isResolved,
+      updatedAt: t.updatedAt,
+      messages: List<ChatMessage>.from(t.messages),
+    );
+  }
+
+  void _recordPrescriptionOverride(PrescriptionRequest req) {
+    final cloned = _clonePrescription(req);
+    _localPrescriptionOverrides[req.id] = cloned;
+    _prescOverrideVersions[req.id] =
+        (_prescOverrideVersions[req.id] ?? 0) + 1;
+
+    final offIdx = _offlinePrescriptions.indexWhere((p) => p.id == req.id);
+    if (offIdx != -1) {
+      _offlinePrescriptions[offIdx] = _clonePrescription(cloned);
+    } else {
+      _offlinePrescriptions.insert(0, _clonePrescription(cloned));
+    }
+  }
+
+  void _recordThreadOverride(ConsultationThread thread) {
+    final cloned = _cloneThread(thread);
+    _localThreadOverrides[thread.id] = cloned;
+    _threadOverrideVersions[thread.id] =
+        (_threadOverrideVersions[thread.id] ?? 0) + 1;
+
+    final offIdx = _offlineThreads.indexWhere((t) => t.id == thread.id);
+    if (offIdx != -1) {
+      _offlineThreads[offIdx] = _cloneThread(cloned);
+    } else {
+      _offlineThreads.insert(0, _cloneThread(cloned));
+    }
+  }
+
+  List<PrescriptionRequest> _applyPrescriptionOverrides(
+    List<PrescriptionRequest> source, {
+    String? filterUserId,
+  }) {
+    if (_localPrescriptionOverrides.isEmpty) {
+      final copy = List<PrescriptionRequest>.from(source);
+      copy.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return copy;
+    }
+    final merged = <PrescriptionRequest>[];
+    final seen = <String>{};
+    for (final item in source) {
+      final ov = _localPrescriptionOverrides[item.id];
+      merged.add(ov != null ? _clonePrescription(ov) : item);
+      seen.add(item.id);
+    }
+    for (final ov in _localPrescriptionOverrides.values) {
+      if (seen.contains(ov.id)) continue;
+      if (filterUserId != null && ov.userId != filterUserId) continue;
+      merged.add(_clonePrescription(ov));
+    }
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return merged;
+  }
+
+  ConsultationThread _mergeThreadMessages(
+    ConsultationThread remote,
+    ConsultationThread local,
+  ) {
+    final byId = <String, ChatMessage>{};
+    for (final m in remote.messages) {
+      byId[m.id] = m;
+    }
+    for (final m in local.messages) {
+      byId[m.id] = m;
+    }
+    final combined = byId.values.toList()
+      ..sort((a, b) => a.sentAt.compareTo(b.sentAt));
+    final latestUpdated = remote.updatedAt.isAfter(local.updatedAt)
+        ? remote.updatedAt
+        : local.updatedAt;
+    return ConsultationThread(
+      id: remote.id,
+      userId: remote.userId,
+      userName: remote.userName,
+      topic: remote.topic,
+      isResolved: local.updatedAt.isAfter(remote.updatedAt)
+          ? local.isResolved
+          : remote.isResolved,
+      updatedAt: latestUpdated,
+      messages: combined,
+    );
+  }
+
+  List<ConsultationThread> _applyThreadOverrides(
+    List<ConsultationThread> source, {
+    String? filterUserId,
+  }) {
+    if (_localThreadOverrides.isEmpty) {
+      final copy = source.map(_cloneThread).toList();
+      copy.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return copy;
+    }
+    final merged = <ConsultationThread>[];
+    final seen = <String>{};
+    for (final remote in source) {
+      final ov = _localThreadOverrides[remote.id];
+      merged.add(
+        ov != null ? _mergeThreadMessages(remote, ov) : _cloneThread(remote),
+      );
+      seen.add(remote.id);
+    }
+    for (final ov in _localThreadOverrides.values) {
+      if (seen.contains(ov.id)) continue;
+      if (filterUserId != null && ov.userId != filterUserId) continue;
+      merged.add(_cloneThread(ov));
+    }
+    merged.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return merged;
+  }
 
   bool get _isFirebaseReady {
     try {
@@ -238,11 +386,14 @@ class ConsultationService extends ChangeNotifier {
           data['id'] = doc.id;
           return PrescriptionRequest.fromMap(data);
         }).toList();
-        remote.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final effective = _applyPrescriptionOverrides(
+          remote,
+          filterUserId: isApotekerOrAdmin ? null : userId,
+        );
 
         _prescriptions
           ..clear()
-          ..addAll(remote);
+          ..addAll(effective);
         notifyListeners();
       },
       onError: (e) {
@@ -261,11 +412,14 @@ class ConsultationService extends ChangeNotifier {
           data['id'] = doc.id;
           return ConsultationThread.fromMap(data);
         }).toList();
-        remote.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        final effective = _applyThreadOverrides(
+          remote,
+          filterUserId: isApotekerOrAdmin ? null : userId,
+        );
 
         _threads
           ..clear()
-          ..addAll(remote);
+          ..addAll(effective);
         notifyListeners();
       },
       onError: (e) {
@@ -275,23 +429,29 @@ class ConsultationService extends ChangeNotifier {
   }
 
   void _loadOfflineFallback(String userId, bool isApotekerOrAdmin) {
-    _prescriptions.clear();
-    _threads.clear();
+    final basePresc = isApotekerOrAdmin
+        ? _offlinePrescriptions
+        : _offlinePrescriptions.where((p) => p.userId == userId).toList();
+    final baseThreads = isApotekerOrAdmin
+        ? _offlineThreads
+        : _offlineThreads.where((t) => t.userId == userId).toList();
 
-    if (isApotekerOrAdmin) {
-      _prescriptions.addAll(_offlinePrescriptions);
-      _threads.addAll(_offlineThreads);
-    } else {
-      _prescriptions.addAll(
-        _offlinePrescriptions.where((p) => p.userId == userId),
+    _prescriptions
+      ..clear()
+      ..addAll(
+        _applyPrescriptionOverrides(
+          basePresc,
+          filterUserId: isApotekerOrAdmin ? null : userId,
+        ),
       );
-      _threads.addAll(
-        _offlineThreads.where((t) => t.userId == userId),
+    _threads
+      ..clear()
+      ..addAll(
+        _applyThreadOverrides(
+          baseThreads,
+          filterUserId: isApotekerOrAdmin ? null : userId,
+        ),
       );
-    }
-
-    _prescriptions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    _threads.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   /// Sinkronkan ulang listener real-time (misal dipanggil dari tombol refresh dashboard).
@@ -354,8 +514,8 @@ class ConsultationService extends ChangeNotifier {
       imageBase64: imageBase64,
     );
 
-    _offlinePrescriptions.removeWhere((p) => p.id == req.id);
-    _offlinePrescriptions.insert(0, req);
+    _recordPrescriptionOverride(req);
+    final version = _prescOverrideVersions[req.id];
     _prescriptions.removeWhere((p) => p.id == req.id);
     _prescriptions.insert(0, req);
     notifyListeners();
@@ -364,6 +524,9 @@ class ConsultationService extends ChangeNotifier {
     if (presRef != null) {
       try {
         await presRef.doc(req.id).set(req.toMap());
+        if (_prescOverrideVersions[req.id] == version) {
+          _localPrescriptionOverrides.remove(req.id);
+        }
       } catch (e) {
         debugPrint('Failed to save prescription to Firestore: $e');
       }
@@ -381,8 +544,19 @@ class ConsultationService extends ChangeNotifier {
     int? customTotalPrice,
     String? prescriptionItemsSummary,
   }) async {
-    final idx = _prescriptions.indexWhere((p) => p.id == id);
-    if (idx == -1) return;
+    var idx = _prescriptions.indexWhere((p) => p.id == id);
+    if (idx == -1) {
+      final offlineIdx = _offlinePrescriptions.indexWhere((p) => p.id == id);
+      if (offlineIdx != -1) {
+        _prescriptions.insert(
+          0,
+          _clonePrescription(_offlinePrescriptions[offlineIdx]),
+        );
+        idx = 0;
+      } else {
+        return;
+      }
+    }
 
     final item = _prescriptions[idx];
     item.status = status;
@@ -396,15 +570,25 @@ class ConsultationService extends ChangeNotifier {
         prescriptionItemsSummary.trim().isNotEmpty) {
       item.prescriptionItemsSummary = prescriptionItemsSummary.trim();
     }
+    _recordPrescriptionOverride(item);
+    final version = _prescOverrideVersions[id];
     notifyListeners();
 
     final presRef = _prescriptionsRef;
     if (presRef != null) {
-      try {
-        await presRef.doc(id).set(item.toMap(), SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Failed to update prescription in Firestore: $e');
-      }
+      unawaited(
+        presRef
+            .doc(id)
+            .set(item.toMap(), SetOptions(merge: true))
+            .then((_) {
+              if (_prescOverrideVersions[id] == version) {
+                _localPrescriptionOverrides.remove(id);
+              }
+            })
+            .catchError((e) {
+              debugPrint('Failed to update prescription in Firestore: $e');
+            }),
+      );
     }
 
     if (status == PrescriptionStatus.approved ||
@@ -431,18 +615,25 @@ class ConsultationService extends ChangeNotifier {
     final idx = _prescriptions.indexWhere((p) => p.id == id);
     if (idx == -1) return;
     _prescriptions[idx].isOrdered = true;
+    _recordPrescriptionOverride(_prescriptions[idx]);
+    final version = _prescOverrideVersions[id];
     notifyListeners();
 
     final presRef = _prescriptionsRef;
     if (presRef != null) {
-      try {
-        await presRef.doc(id).set(
-          {'isOrdered': true},
-          SetOptions(merge: true),
-        );
-      } catch (e) {
-        debugPrint('Failed to mark prescription ordered: $e');
-      }
+      unawaited(
+        presRef
+            .doc(id)
+            .set({'isOrdered': true}, SetOptions(merge: true))
+            .then((_) {
+              if (_prescOverrideVersions[id] == version) {
+                _localPrescriptionOverrides.remove(id);
+              }
+            })
+            .catchError((e) {
+              debugPrint('Failed to mark prescription ordered: $e');
+            }),
+      );
     }
   }
 
@@ -488,8 +679,8 @@ class ConsultationService extends ChangeNotifier {
       messages: [msg],
     );
 
-    _offlineThreads.removeWhere((t) => t.id == thread.id);
-    _offlineThreads.insert(0, thread);
+    _recordThreadOverride(thread);
+    final version = _threadOverrideVersions[thread.id];
     _threads.removeWhere((t) => t.id == thread.id);
     _threads.insert(0, thread);
     notifyListeners();
@@ -498,6 +689,9 @@ class ConsultationService extends ChangeNotifier {
     if (chatRef != null) {
       try {
         await chatRef.doc(thread.id).set(thread.toMap());
+        if (_threadOverrideVersions[thread.id] == version) {
+          _localThreadOverrides.remove(thread.id);
+        }
       } catch (e) {
         debugPrint('Failed to save consultation thread: $e');
       }
@@ -533,6 +727,8 @@ class ConsultationService extends ChangeNotifier {
     if (senderRole == 'user') {
       thread.isResolved = false;
     }
+    _recordThreadOverride(thread);
+    final version = _threadOverrideVersions[threadId];
     _threads.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     notifyListeners();
 
@@ -540,15 +736,21 @@ class ConsultationService extends ChangeNotifier {
     if (chatRef != null) {
       try {
         await chatRef.doc(threadId).update({
-          'messages': FieldValue.arrayUnion([msg.toMap()]),
+          'messages': thread.messages.map((m) => m.toMap()).toList(),
           'updatedAt': now.toIso8601String(),
           if (senderRole == 'user') 'isResolved': false,
         });
+        if (_threadOverrideVersions[threadId] == version) {
+          _localThreadOverrides.remove(threadId);
+        }
       } catch (_) {
         try {
           await chatRef
               .doc(threadId)
               .set(thread.toMap(), SetOptions(merge: true));
+          if (_threadOverrideVersions[threadId] == version) {
+            _localThreadOverrides.remove(threadId);
+          }
         } catch (e) {
           debugPrint('Failed to update consultation messages: $e');
         }
@@ -575,6 +777,8 @@ class ConsultationService extends ChangeNotifier {
     final idx = _threads.indexWhere((t) => t.id == threadId);
     if (idx == -1) return;
     _threads[idx].isResolved = resolved;
+    _recordThreadOverride(_threads[idx]);
+    final version = _threadOverrideVersions[threadId];
     notifyListeners();
 
     final chatRef = _consultationsRef;
@@ -584,6 +788,9 @@ class ConsultationService extends ChangeNotifier {
           {'isResolved': resolved},
           SetOptions(merge: true),
         );
+        if (_threadOverrideVersions[threadId] == version) {
+          _localThreadOverrides.remove(threadId);
+        }
       } catch (e) {
         debugPrint('Failed to update thread resolved state: $e');
       }

@@ -22,6 +22,12 @@ class OrderService extends ChangeNotifier {
   final List<Order> _userOrders = [];
   final List<Order> _offlineStore = List<Order>.from(initialDummyOrders);
 
+  /// Menyimpan perubahan pesanan di memori sesi saat Firestore menolak penulisan
+  /// (mis. akun demo/staf belum punya sesi Firebase) agar status tetap sinkron
+  /// antar perpindahan akun selama aplikasi berjalan.
+  final Map<String, Order> _localOrderOverrides = {};
+  final Map<String, int> _overrideVersions = {};
+
   String? _activeUserId;
   bool _isStaffSession = false;
   int _orderCounter = 4;
@@ -29,6 +35,51 @@ class OrderService extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _ordersSub;
 
   OrderService._internal();
+
+  Order _cloneOrder(Order order) {
+    return order.copyWith(
+      items: order.items.map((item) => item.copyWith()).toList(),
+    );
+  }
+
+  void _recordLocalOverride(Order order) {
+    final cloned = _cloneOrder(order);
+    _localOrderOverrides[order.id] = cloned;
+    _overrideVersions[order.id] = (_overrideVersions[order.id] ?? 0) + 1;
+
+    final offlineIdx = _offlineStore.indexWhere((o) => o.id == order.id);
+    if (offlineIdx != -1) {
+      _offlineStore[offlineIdx] = _cloneOrder(cloned);
+    } else {
+      _offlineStore.insert(0, _cloneOrder(cloned));
+    }
+  }
+
+  List<Order> _applyLocalOverrides(
+    List<Order> source, {
+    String? filterUserId,
+  }) {
+    if (_localOrderOverrides.isEmpty) {
+      final copy = List<Order>.from(source);
+      _sortOrdersDesc(copy);
+      return copy;
+    }
+
+    final merged = <Order>[];
+    final seenIds = <String>{};
+    for (final remoteOrder in source) {
+      final override = _localOrderOverrides[remoteOrder.id];
+      merged.add(override != null ? _cloneOrder(override) : remoteOrder);
+      seenIds.add(remoteOrder.id);
+    }
+    for (final override in _localOrderOverrides.values) {
+      if (seenIds.contains(override.id)) continue;
+      if (filterUserId != null && override.userId != filterUserId) continue;
+      merged.add(_cloneOrder(override));
+    }
+    _sortOrdersDesc(merged);
+    return merged;
+  }
 
   bool get _isFirebaseReady {
     try {
@@ -113,24 +164,34 @@ class OrderService extends ChangeNotifier {
     final ref = _ordersRef;
     if (ref == null) {
       // Fallback offline / unit test (sinkron tanpa yield agar langsung siap)
+      final base = isStaff
+          ? _offlineStore
+          : _offlineStore.where((o) => o.userId == userId).toList();
+      final effective = _applyLocalOverrides(
+        base,
+        filterUserId: isStaff ? null : userId,
+      );
       if (isStaff) {
-        _orders.addAll(_offlineStore);
+        _orders.addAll(effective);
       } else {
-        _userOrders.addAll(_offlineStore.where((o) => o.userId == userId));
+        _userOrders.addAll(effective);
       }
-      _sortOrdersDesc(_orders);
-      _sortOrdersDesc(_userOrders);
       notifyListeners();
       return;
     }
 
     // Isi fallback offline sementara menunggu snapshot pertama dari Firestore
+    final initialBase = isStaff
+        ? _offlineStore
+        : _offlineStore.where((o) => o.userId == userId).toList();
+    final initialEffective = _applyLocalOverrides(
+      initialBase,
+      filterUserId: isStaff ? null : userId,
+    );
     if (isStaff) {
-      _orders.addAll(_offlineStore);
-      _sortOrdersDesc(_orders);
+      _orders.addAll(initialEffective);
     } else {
-      _userOrders.addAll(_offlineStore.where((o) => o.userId == userId));
-      _sortOrdersDesc(_userOrders);
+      _userOrders.addAll(initialEffective);
     }
     notifyListeners();
 
@@ -149,16 +210,19 @@ class OrderService extends ChangeNotifier {
           data['id'] = doc.id;
           return Order.fromMap(data);
         }).toList();
-        _sortOrdersDesc(remote);
+        final effective = _applyLocalOverrides(
+          remote,
+          filterUserId: isStaff ? null : userId,
+        );
 
         if (isStaff) {
           _orders
             ..clear()
-            ..addAll(remote);
+            ..addAll(effective);
         } else {
           _userOrders
             ..clear()
-            ..addAll(remote);
+            ..addAll(effective);
         }
         notifyListeners();
       },
@@ -191,18 +255,20 @@ class OrderService extends ChangeNotifier {
 
     final ref = _ordersRef;
     if (ref == null) {
-      final local = _offlineStore.where((o) => o.userId == uid).toList();
-      _sortOrdersDesc(local);
+      final local = _applyLocalOverrides(
+        _offlineStore.where((o) => o.userId == uid).toList(),
+        filterUserId: uid,
+      );
       return Stream.value(List<Order>.unmodifiable(local));
     }
 
     return ref.where('userId', isEqualTo: uid).snapshots().map((snapshot) {
-      final fetched = snapshot.docs.map((doc) {
+      final rawFetched = snapshot.docs.map((doc) {
         final data = doc.data();
         data['id'] = doc.id;
         return Order.fromMap(data);
       }).toList();
-      _sortOrdersDesc(fetched);
+      final fetched = _applyLocalOverrides(rawFetched, filterUserId: uid);
 
       if (_activeUserId == uid || _activeUserId == null) {
         _userOrders
@@ -225,8 +291,10 @@ class OrderService extends ChangeNotifier {
 
     final ref = _ordersRef;
     if (ref == null) {
-      final local = _offlineStore.where((o) => o.userId == uid).toList();
-      _sortOrdersDesc(local);
+      final local = _applyLocalOverrides(
+        _offlineStore.where((o) => o.userId == uid).toList(),
+        filterUserId: uid,
+      );
       _userOrders
         ..clear()
         ..addAll(local);
@@ -236,12 +304,12 @@ class OrderService extends ChangeNotifier {
 
     try {
       final snapshot = await ref.where('userId', isEqualTo: uid).get();
-      final fetched = snapshot.docs.map((doc) {
+      final rawFetched = snapshot.docs.map((doc) {
         final data = doc.data();
         data['id'] = doc.id;
         return Order.fromMap(data);
       }).toList();
-      _sortOrdersDesc(fetched);
+      final fetched = _applyLocalOverrides(rawFetched, filterUserId: uid);
 
       _userOrders
         ..clear()
@@ -349,7 +417,7 @@ class OrderService extends ChangeNotifier {
   }
 
   void _registerOrderLocally(Order newOrder) {
-    _offlineStore.insert(0, newOrder);
+    _recordLocalOverride(newOrder);
     if (_activeUserId == null || _activeUserId == newOrder.userId) {
       _userOrders.insert(0, newOrder);
     }
@@ -411,13 +479,17 @@ class OrderService extends ChangeNotifier {
 
   /// Menyimpan pesanan ke Cloud Firestore
   Future<void> _saveOrderToFirestore(Order order) async {
+    final version = _overrideVersions[order.id];
     final ref = _ordersRef;
     if (ref == null) return;
     try {
       await ref.doc(order.id).set(order.toMap(), SetOptions(merge: true));
+      if (_overrideVersions[order.id] == version) {
+        _localOrderOverrides.remove(order.id);
+      }
       debugPrint('✅ Pesanan ${order.id} berhasil disimpan ke Cloud Firestore!');
     } catch (e) {
-      debugPrint('⚠️ Gagal menyimpan pesanan ke Cloud Firestore: $e');
+      debugPrint('⚠️ Gagal menyimpan pesanan ke Cloud Firestore (pakai override sesi): $e');
     }
   }
 
@@ -450,6 +522,7 @@ class OrderService extends ChangeNotifier {
       order.orderStatus = OrderStatus.needsProcessing;
     }
 
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
 
@@ -495,6 +568,7 @@ class OrderService extends ChangeNotifier {
 
     final prevStatus = order.orderStatus;
     order.orderStatus = status;
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
 
@@ -525,6 +599,7 @@ class OrderService extends ChangeNotifier {
       order.paymentStatus = PaymentStatus.paid;
     }
 
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
 
@@ -552,90 +627,115 @@ class OrderService extends ChangeNotifier {
       return false; // Pesanan selesai atau sudah dibatalkan tidak diproses ulang
     }
 
+    final groupedQty = <String, int>{};
+    for (final item in order.items) {
+      if (item.quantity <= 0) continue;
+      groupedQty[item.medicineId] =
+          (groupedQty[item.medicineId] ?? 0) + item.quantity;
+    }
+
     final ref = _ordersRef;
     if (ref != null) {
       final medRef = FirebaseFirestore.instance.collection('medicines');
-      final groupedQty = <String, int>{};
-      for (final item in order.items) {
-        if (item.quantity <= 0) continue;
-        groupedQty[item.medicineId] =
-            (groupedQty[item.medicineId] ?? 0) + item.quantity;
-      }
-
       final restoredStocks = <String, int>{};
       var cancelledInFirestore = false;
 
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        // 1. Fase READ: baca dokumen pesanan & semua dokumen obat terkait
-        final orderDocRef = ref.doc(orderId);
-        final orderSnap = await transaction.get(orderDocRef);
+      try {
+        await FirebaseFirestore.instance.runTransaction((transaction) async {
+          // 1. Fase READ: baca dokumen pesanan & semua dokumen obat terkait
+          final orderDocRef = ref.doc(orderId);
+          final orderSnap = await transaction.get(orderDocRef);
 
-        if (orderSnap.exists && orderSnap.data() != null) {
-          final remoteStatus = orderSnap.data()!['orderStatus']?.toString();
-          if (remoteStatus == OrderStatus.completed.name ||
-              remoteStatus == OrderStatus.cancelled.name) {
-            return;
+          if (orderSnap.exists && orderSnap.data() != null) {
+            final remoteStatus = orderSnap.data()!['orderStatus']?.toString();
+            if (remoteStatus == OrderStatus.completed.name ||
+                remoteStatus == OrderStatus.cancelled.name) {
+              return;
+            }
           }
-        }
 
-        final medSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-        for (final medId in groupedQty.keys) {
-          medSnapshots[medId] = await transaction.get(medRef.doc(medId));
-        }
-
-        // 2. Fase WRITE: kembalikan stok obat & ubah status pesanan menjadi cancelled
-        for (final entry in groupedQty.entries) {
-          final snap = medSnapshots[entry.key]!;
-          final data = snap.data();
-          if (snap.exists && data != null) {
-            final current = (data['stock'] as num?)?.toInt() ?? 0;
-            final next = current + entry.value;
-            transaction.update(medRef.doc(entry.key), {'stock': next});
-            restoredStocks[entry.key] = next;
+          final medSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+          for (final medId in groupedQty.keys) {
+            medSnapshots[medId] = await transaction.get(medRef.doc(medId));
           }
-        }
 
-        if (orderSnap.exists) {
-          transaction.update(orderDocRef, {
-            'orderStatus': OrderStatus.cancelled.name,
-          });
-        } else {
-          transaction.set(
-            orderDocRef,
-            {
-              ...order.toMap(),
+          // 2. Fase WRITE: kembalikan stok obat & ubah status pesanan menjadi cancelled
+          for (final entry in groupedQty.entries) {
+            final snap = medSnapshots[entry.key]!;
+            final data = snap.data();
+            if (snap.exists && data != null) {
+              final current = (data['stock'] as num?)?.toInt() ?? 0;
+              final next = current + entry.value;
+              transaction.update(medRef.doc(entry.key), {'stock': next});
+              restoredStocks[entry.key] = next;
+            }
+          }
+
+          if (orderSnap.exists) {
+            transaction.update(orderDocRef, {
               'orderStatus': OrderStatus.cancelled.name,
-            },
-            SetOptions(merge: true),
-          );
+            });
+          } else {
+            transaction.set(
+              orderDocRef,
+              {
+                ...order.toMap(),
+                'orderStatus': OrderStatus.cancelled.name,
+              },
+              SetOptions(merge: true),
+            );
+          }
+          cancelledInFirestore = true;
+        });
+
+        if (!cancelledInFirestore) {
+          order.orderStatus = OrderStatus.cancelled;
+          _recordLocalOverride(order);
+          notifyListeners();
+          return false;
         }
-        cancelledInFirestore = true;
-      });
 
-      if (!cancelledInFirestore) {
         order.orderStatus = OrderStatus.cancelled;
+        MedicineService().applyLocalStockUpdates(
+          restoredStocks,
+          recordOverride: false,
+        );
         notifyListeners();
-        return false;
+        unawaited(
+          NotificationService().createNotification(
+            userId: order.userId,
+            title: 'Pesanan Dibatalkan',
+            body: 'Pesanan ${order.id} dibatalkan dan stok obat telah dikembalikan.',
+            type: NotificationTypes.order,
+            referenceId: order.id,
+          ),
+        );
+        return true;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied' && e.code != 'unavailable') {
+          rethrow;
+        }
+        debugPrint(
+          '⚠️ Firestore cancelOrder fallback ke override sesi (${e.code}): ${e.message}',
+        );
       }
-
-      order.orderStatus = OrderStatus.cancelled;
-      MedicineService().applyLocalStockUpdates(restoredStocks);
-      notifyListeners();
-      unawaited(
-        NotificationService().createNotification(
-          userId: order.userId,
-          title: 'Pesanan Dibatalkan',
-          body: 'Pesanan ${order.id} dibatalkan dan stok obat telah dikembalikan.',
-          type: NotificationTypes.order,
-          referenceId: order.id,
-        ),
-      );
-      return true;
     }
 
-    // Fallback offline / unit test: ubah status & kembalikan stok secara sinkron-atomik
+    // Fallback offline / unit test / permission-denied: ubah status & kembalikan stok secara lokal
     order.orderStatus = OrderStatus.cancelled;
-    await MedicineService().restoreStockForOrder(order.items);
+    _recordLocalOverride(order);
+    if (ref == null) {
+      await MedicineService().restoreStockForOrder(order.items);
+    } else {
+      final localRestored = <String, int>{};
+      for (final entry in groupedQty.entries) {
+        final med = MedicineService().getMedicineByIdSync(entry.key);
+        if (med != null) {
+          localRestored[entry.key] = med.stock + entry.value;
+        }
+      }
+      MedicineService().applyLocalStockUpdates(localRestored);
+    }
     notifyListeners();
     unawaited(
       NotificationService().createNotification(
@@ -665,6 +765,7 @@ class OrderService extends ChangeNotifier {
       order.orderStatus = OrderStatus.waitingConfirmation;
     }
 
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
     return true;
@@ -686,6 +787,7 @@ class OrderService extends ChangeNotifier {
     );
     order.orderStatus = OrderStatus.reported;
 
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
 
@@ -707,6 +809,7 @@ class OrderService extends ChangeNotifier {
       reportedAt: old.reportedAt,
       status: status,
     );
+    _recordLocalOverride(order);
     notifyListeners();
     _saveOrderToFirestore(order);
     return true;

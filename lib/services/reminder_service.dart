@@ -3,10 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/medication_reminder.dart';
+import '../models/notification.dart';
+import 'local_notification_service.dart';
+import 'notification_service.dart';
 
 /// Service pengelola Pengingat Jadwal Minum Obat.
-/// Sinkron secara real-time dengan Cloud Firestore (`medication_reminders`)
-/// dan mendukung fallback offline in-memory.
+/// Sinkron secara real-time dengan Cloud Firestore (`medication_reminders`),
+/// mendukung fallback offline in-memory, serta pemantau jadwal berjalan in-app.
 class ReminderService extends ChangeNotifier {
   static final ReminderService _instance = ReminderService._internal();
   factory ReminderService() => _instance;
@@ -14,9 +17,15 @@ class ReminderService extends ChangeNotifier {
 
   final List<MedicationReminder> _reminders = [];
   final List<MedicationReminder> _offlineReminders = [];
+  final Map<String, String> _lastFiredMinuteKey = {};
+  final Map<String, String> _snoozedTimeById = {};
+
   String? _activeUserId;
   int _sessionEpoch = 0;
+  bool _isForeground = true;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+  Timer? _schedulerTimer;
+  void Function(MedicationReminder reminder)? _onReminderTriggered;
 
   bool get _isFirebaseReady {
     try {
@@ -40,6 +49,118 @@ class ReminderService extends ChangeNotifier {
   List<MedicationReminder> get activeReminders =>
       _reminders.where((r) => r.isActive).toList(growable: false);
 
+  /// Pasang handler alarm UI (dipanggil di `main.dart`).
+  void attachAlertHandler(
+    void Function(MedicationReminder reminder)? handler,
+  ) {
+    _onReminderTriggered = handler;
+    if (handler == null) {
+      _stopScheduler();
+    } else if (_activeUserId != null && _isForeground) {
+      _startScheduler();
+    }
+  }
+
+  /// Hemat baterai: jeda timer polling saat aplikasi di latar belakang (karena
+  /// AlarmManager OS sudah menangani jadwal via `LocalNotificationService`).
+  void setForegroundState(bool isForeground) {
+    if (_isForeground == isForeground) return;
+    _isForeground = isForeground;
+    if (isForeground) {
+      if (_onReminderTriggered != null && _activeUserId != null) {
+        _startScheduler();
+        checkDueReminders();
+      }
+    } else {
+      _stopScheduler();
+    }
+  }
+
+  void _startScheduler() {
+    if (_onReminderTriggered == null ||
+        _activeUserId == null ||
+        !_isForeground) {
+      return;
+    }
+    _schedulerTimer?.cancel();
+    _schedulerTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => checkDueReminders(),
+    );
+  }
+
+  void _stopScheduler() {
+    _schedulerTimer?.cancel();
+    _schedulerTimer = null;
+  }
+
+  String _formatMinute(DateTime dt) {
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  String _formatDateMinuteKey(DateTime dt) {
+    final y = dt.year.toString();
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d ${_formatMinute(dt)}';
+  }
+
+  /// Cek apakah ada pengingat aktif yang waktunya cocok dengan jam sekarang (`HH:mm`).
+  void checkDueReminders({DateTime? now}) {
+    if (_activeUserId == null || _onReminderTriggered == null) return;
+    final current = now ?? DateTime.now();
+    final currentHHmm = _formatMinute(current);
+    final minuteKey = _formatDateMinuteKey(current);
+
+    for (final item in activeReminders) {
+      final snoozeTarget = _snoozedTimeById[item.id];
+      final targetHHmm = snoozeTarget ?? item.timeOfDay;
+      if (targetHHmm != currentHHmm) continue;
+      if (_lastFiredMinuteKey[item.id] == minuteKey) continue;
+
+      _lastFiredMinuteKey[item.id] = minuteKey;
+      if (snoozeTarget != null) {
+        _snoozedTimeById.remove(item.id);
+      }
+      _triggerReminder(item);
+    }
+  }
+
+  /// Picu notifikasi in-app + pop-up sistem + alarm suara untuk pengingat tertentu.
+  void triggerNow(MedicationReminder item) {
+    unawaited(LocalNotificationService().showMedicationReminderPopup(item));
+    _triggerReminder(item);
+  }
+
+  /// Tunda pengingat sementara selama [minutes] menit (baik in-app maupun OS).
+  void snoozeReminder(MedicationReminder item, {int minutes = 5}) {
+    final target = DateTime.now().add(Duration(minutes: minutes));
+    _snoozedTimeById[item.id] = _formatMinute(target);
+    _lastFiredMinuteKey.remove(item.id);
+    unawaited(
+      LocalNotificationService().scheduleSnoozeReminder(item, minutes: minutes),
+    );
+  }
+
+  void _triggerReminder(MedicationReminder item) {
+    final uid = _activeUserId;
+    if (uid != null && uid.isNotEmpty) {
+      unawaited(
+        NotificationService().createNotification(
+          userId: uid,
+          title: 'Waktunya Minum ${item.medicineName}',
+          body:
+              '${item.dosage} (${item.frequency}) • Jadwal ${item.timeOfDay} WIB',
+          type: NotificationTypes.reminder,
+          referenceId: item.id,
+        ),
+      );
+    }
+    _onReminderTriggered?.call(item);
+  }
+
   Future<void> setUserSession(String? userId) async {
     final epoch = ++_sessionEpoch;
     final oldSub = _sub;
@@ -49,24 +170,48 @@ class ReminderService extends ChangeNotifier {
     }
 
     _reminders.clear();
+    _snoozedTimeById.clear();
     if (userId == null || userId.isEmpty) {
       _activeUserId = null;
+      _stopScheduler();
+      unawaited(
+        LocalNotificationService().syncMedicationReminders(
+          const [],
+          isLoggedIn: false,
+        ),
+      );
       notifyListeners();
       return;
     }
 
     _activeUserId = userId;
+    if (_isForeground) {
+      _startScheduler();
+    }
+
     final ref = _ref;
     if (ref == null) {
       _reminders
           .addAll(_offlineReminders.where((r) => r.userId == userId));
       _sortReminders();
+      unawaited(
+        LocalNotificationService().syncMedicationReminders(
+          _reminders,
+          isLoggedIn: true,
+        ),
+      );
       notifyListeners();
       return;
     }
 
     _reminders.addAll(_offlineReminders.where((r) => r.userId == userId));
     _sortReminders();
+    unawaited(
+      LocalNotificationService().syncMedicationReminders(
+        _reminders,
+        isLoggedIn: true,
+      ),
+    );
     notifyListeners();
 
     _sub = ref.where('userId', isEqualTo: userId).snapshots().listen(
@@ -81,6 +226,12 @@ class ReminderService extends ChangeNotifier {
           ..clear()
           ..addAll(loaded);
         _sortReminders();
+        unawaited(
+          LocalNotificationService().syncMedicationReminders(
+            _reminders,
+            isLoggedIn: true,
+          ),
+        );
         notifyListeners();
       },
       onError: (e) {
@@ -120,7 +271,14 @@ class ReminderService extends ChangeNotifier {
     _reminders.removeWhere((r) => r.id == id);
     _reminders.add(reminder);
     _sortReminders();
+    unawaited(
+      LocalNotificationService().syncMedicationReminders(
+        _reminders,
+        isLoggedIn: _activeUserId != null,
+      ),
+    );
     notifyListeners();
+    checkDueReminders();
 
     final ref = _ref;
     if (ref != null && _activeUserId != null) {
@@ -142,8 +300,17 @@ class ReminderService extends ChangeNotifier {
     if (idx != -1) {
       _reminders[idx] = updated;
     }
+    _lastFiredMinuteKey.remove(updated.id);
+    _snoozedTimeById.remove(updated.id);
     _sortReminders();
+    unawaited(
+      LocalNotificationService().syncMedicationReminders(
+        _reminders,
+        isLoggedIn: _activeUserId != null,
+      ),
+    );
     notifyListeners();
+    checkDueReminders();
 
     final ref = _ref;
     if (ref != null && _activeUserId != null) {
@@ -164,6 +331,9 @@ class ReminderService extends ChangeNotifier {
   Future<void> deleteReminder(String id) async {
     _offlineReminders.removeWhere((r) => r.id == id);
     _reminders.removeWhere((r) => r.id == id);
+    _lastFiredMinuteKey.remove(id);
+    _snoozedTimeById.remove(id);
+    unawaited(LocalNotificationService().cancelMedicationReminder(id));
     notifyListeners();
 
     final ref = _ref;
@@ -178,6 +348,7 @@ class ReminderService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopScheduler();
     final oldSub = _sub;
     _sub = null;
     if (oldSub != null) {

@@ -764,8 +764,11 @@ class _ApotekerResepChatTabState extends State<_ApotekerResepChatTab>
                           onPressed: () async {
                             final pharmacist =
                                 AuthService().currentUser?.name ?? 'Apoteker';
-                            final parsedPrice =
-                                int.tryParse(totalPriceCtrl.text.trim());
+                            final cleanedPrice = totalPriceCtrl.text
+                                .replaceAll(RegExp(r'[^0-9]'), '');
+                            final parsedPrice = cleanedPrice.isEmpty
+                                ? null
+                                : int.tryParse(cleanedPrice);
                             await ConsultationService().validatePrescription(
                               id: req.id,
                               status: PrescriptionStatus.approved,
@@ -1123,17 +1126,21 @@ class _ApotekerOrdersStockTabState extends State<_ApotekerOrdersStockTab>
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () async {
+            onPressed: () {
               final val = int.tryParse(ctrl.text.trim());
-              if (val == null || val < 0) return;
-              await MedicineService().updateStock(m.id, val);
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted) {
-                AppFeedback.showSuccess(
+              if (val == null || val < 0) {
+                AppFeedback.showError(
                   context,
-                  'Stok ${m.name} diperbarui menjadi $val.',
+                  'Masukkan jumlah stok berupa angka valid (minimal 0).',
                 );
+                return;
               }
+              Navigator.pop(ctx);
+              MedicineService().updateStock(m.id, val);
+              AppFeedback.showSuccess(
+                context,
+                'Stok ${m.name} diperbarui menjadi $val.',
+              );
             },
             child: const Text('Simpan'),
           ),

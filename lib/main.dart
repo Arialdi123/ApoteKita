@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -39,8 +40,13 @@ import 'services/article_service.dart';
 import 'services/auth_service.dart';
 import 'services/consultation_service.dart';
 import 'services/interaction_service.dart';
+import 'services/local_notification_service.dart';
 import 'services/medicine_service.dart';
+import 'services/notification_service.dart';
 import 'services/order_service.dart';
+import 'services/reminder_service.dart';
+import 'models/notification.dart';
+import 'widgets/reminder_alarm_dialog.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,12 +87,92 @@ void main() async {
   runApp(const ApoteKitaApp());
 }
 
-class ApoteKitaApp extends StatelessWidget {
+class ApoteKitaApp extends StatefulWidget {
   const ApoteKitaApp({super.key});
+
+  @override
+  State<ApoteKitaApp> createState() => _ApoteKitaAppState();
+}
+
+class _ApoteKitaAppState extends State<ApoteKitaApp>
+    with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    LocalNotificationService().ensureInitialized(
+      onTapPayload: _handleNotificationTap,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      LocalNotificationService().requestPermissions();
+    });
+
+    ReminderService().attachAlertHandler((reminder) {
+      final navContext = _navigatorKey.currentContext;
+      if (navContext == null) return;
+      ReminderAlarmDialog.show(
+        navContext,
+        reminder: reminder,
+        onSnooze5Minutes: () =>
+            ReminderService().snoozeReminder(reminder, minutes: 5),
+      );
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ReminderService().setForegroundState(state == AppLifecycleState.resumed);
+  }
+
+  void _handleNotificationTap(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map<String, dynamic>) return;
+      final type = decoded['type'] as String?;
+      final referenceId = decoded['referenceId'] as String?;
+      final notifId = decoded['notifId'] as String?;
+
+      if (notifId != null && notifId.isNotEmpty) {
+        NotificationService().markAsRead(notifId);
+      }
+
+      switch (type) {
+        case NotificationTypes.reminder:
+          navigator.pushNamed(AppRoutes.medicationReminder);
+          break;
+        case NotificationTypes.order:
+          if (referenceId != null && referenceId.isNotEmpty) {
+            navigator.pushNamed(AppRoutes.orderDetail, arguments: referenceId);
+          } else {
+            navigator.pushNamed(AppRoutes.orders);
+          }
+          break;
+        default:
+          navigator.pushNamed(AppRoutes.notifications);
+          break;
+      }
+    } catch (e) {
+      debugPrint('Notification tap payload notice: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ReminderService().attachAlertHandler(null);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'ApoteKita',
       theme: AppTheme.light,

@@ -94,10 +94,38 @@ class MedicineService extends ChangeNotifier {
   factory MedicineService() => _instance;
 
   final List<Medicine> _medicines = List<Medicine>.from(dummyMedicines);
+  final Map<String, Medicine> _localMedicineOverrides = {};
+  final Map<String, int> _overrideVersions = {};
+  final Set<String> _deletedMedicineIds = {};
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _medicinesSub;
 
   MedicineService._internal() {
     initFirestoreSync();
+  }
+
+  void _recordLocalMedicineOverride(Medicine med) {
+    _deletedMedicineIds.remove(med.id);
+    _localMedicineOverrides[med.id] = med;
+    _overrideVersions[med.id] = (_overrideVersions[med.id] ?? 0) + 1;
+  }
+
+  List<Medicine> _mergeWithLocalOverrides(List<Medicine> source) {
+    if (_localMedicineOverrides.isEmpty && _deletedMedicineIds.isEmpty) {
+      return source;
+    }
+    final result = <Medicine>[];
+    final seenIds = <String>{};
+    for (final med in source) {
+      if (_deletedMedicineIds.contains(med.id)) continue;
+      result.add(_localMedicineOverrides[med.id] ?? med);
+      seenIds.add(med.id);
+    }
+    for (final med in _localMedicineOverrides.values) {
+      if (_deletedMedicineIds.contains(med.id)) continue;
+      if (seenIds.contains(med.id)) continue;
+      result.insert(0, med);
+    }
+    return result;
   }
 
   bool get _isFirebaseReady {
@@ -148,11 +176,13 @@ class MedicineService extends ChangeNotifier {
     try {
       final snapshot = await ref.get();
       if (snapshot.docs.isNotEmpty) {
-        final loaded = snapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return Medicine.fromMap(data);
-        }).toList();
+        final loaded = _mergeWithLocalOverrides(
+          snapshot.docs.map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return Medicine.fromMap(data);
+          }).toList(),
+        );
         _medicines
           ..clear()
           ..addAll(loaded);
@@ -163,11 +193,13 @@ class MedicineService extends ChangeNotifier {
       _medicinesSub ??= ref.snapshots().listen(
         (snap) {
           if (snap.docs.isNotEmpty) {
-            final loaded = snap.docs.map((doc) {
-              final data = doc.data();
-              data['id'] = doc.id;
-              return Medicine.fromMap(data);
-            }).toList();
+            final loaded = _mergeWithLocalOverrides(
+              snap.docs.map((doc) {
+                final data = doc.data();
+                data['id'] = doc.id;
+                return Medicine.fromMap(data);
+              }).toList(),
+            );
             _medicines
               ..clear()
               ..addAll(loaded);
@@ -200,11 +232,13 @@ class MedicineService extends ChangeNotifier {
       try {
         final snapshot = await ref.get();
         if (snapshot.docs.isNotEmpty) {
-          final loaded = snapshot.docs.map((doc) {
-            final data = doc.data();
-            data['id'] = doc.id;
-            return Medicine.fromMap(data);
-          }).toList();
+          final loaded = _mergeWithLocalOverrides(
+            snapshot.docs.map((doc) {
+              final data = doc.data();
+              data['id'] = doc.id;
+              return Medicine.fromMap(data);
+            }).toList(),
+          );
           _medicines
             ..clear()
             ..addAll(loaded);
@@ -226,11 +260,13 @@ class MedicineService extends ChangeNotifier {
 
     return ref.snapshots().map<List<Medicine>>((snapshot) {
       if (snapshot.docs.isNotEmpty) {
-        final loaded = snapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return Medicine.fromMap(data);
-        }).toList();
+        final loaded = _mergeWithLocalOverrides(
+          snapshot.docs.map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return Medicine.fromMap(data);
+          }).toList(),
+        );
         _medicines
           ..clear()
           ..addAll(loaded);
@@ -285,12 +321,17 @@ class MedicineService extends ChangeNotifier {
     });
 
     _medicines.insert(0, toSave);
+    _recordLocalMedicineOverride(toSave);
+    final version = _overrideVersions[newId];
     notifyListeners();
 
     final ref = _medicinesRef;
     if (ref != null) {
       try {
         await ref.doc(newId).set(toSave.toMap());
+        if (_overrideVersions[newId] == version) {
+          _localMedicineOverrides.remove(newId);
+        }
       } catch (e) {
         debugPrint('Firestore addMedicine error: $e');
       }
@@ -306,6 +347,8 @@ class MedicineService extends ChangeNotifier {
     } else {
       _medicines.insert(0, updated);
     }
+    _recordLocalMedicineOverride(updated);
+    final version = _overrideVersions[updated.id];
     notifyListeners();
     _notifyIfLowStock(updated, previousStock: prevStock);
 
@@ -315,6 +358,9 @@ class MedicineService extends ChangeNotifier {
         await ref
             .doc(updated.id)
             .set(updated.toMap(), SetOptions(merge: true));
+        if (_overrideVersions[updated.id] == version) {
+          _localMedicineOverrides.remove(updated.id);
+        }
       } catch (e) {
         debugPrint('Firestore updateMedicine error: $e');
       }
@@ -333,6 +379,8 @@ class MedicineService extends ChangeNotifier {
       'stock': safeStock,
     });
     _medicines[idx] = updated;
+    _recordLocalMedicineOverride(updated);
+    final version = _overrideVersions[medicineId];
     notifyListeners();
     _notifyIfLowStock(updated, previousStock: prevStock);
 
@@ -340,8 +388,11 @@ class MedicineService extends ChangeNotifier {
     if (ref != null) {
       try {
         await ref.doc(medicineId).set({'stock': safeStock}, SetOptions(merge: true));
+        if (_overrideVersions[medicineId] == version) {
+          _localMedicineOverrides.remove(medicineId);
+        }
       } catch (e) {
-        debugPrint('Firestore updateStock error: $e');
+        debugPrint('Firestore updateStock fallback ke override sesi: $e');
       }
     }
   }
@@ -393,6 +444,8 @@ class MedicineService extends ChangeNotifier {
 
     if (ref != null && hasFirebaseSession) {
       final updatedStocks = <String, int>{};
+      final overrideSnapshot = Map<String, Medicine>.from(_localMedicineOverrides);
+      final versionSnapshot = Map<String, int>.from(_overrideVersions);
 
       try {
         await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -402,14 +455,17 @@ class MedicineService extends ChangeNotifier {
             snapshots[entry.key] = await transaction.get(ref.doc(entry.key));
           }
 
-          // 2. Fase VALIDASI: pastikan stok semua obat mencukupi
+          // 2. Fase VALIDASI: pastikan stok semua obat mencukupi (hormati override sesi jika ada)
+          final remoteStocks = <String, int>{};
           final nextStocks = <String, int>{};
           for (final entry in grouped.entries) {
             final snap = snapshots[entry.key]!;
             final data = snap.data();
-            final available = snap.exists && data != null
+            final remoteAvailable = snap.exists && data != null
                 ? ((data['stock'] as num?)?.toInt() ?? 0)
                 : 0;
+            final available =
+                overrideSnapshot[entry.key]?.stock ?? remoteAvailable;
             final medName = snap.exists && data != null
                 ? (data['name']?.toString() ?? entry.value.medicineName)
                 : entry.value.medicineName;
@@ -423,12 +479,15 @@ class MedicineService extends ChangeNotifier {
               );
             }
 
+            remoteStocks[entry.key] = remoteAvailable;
             nextStocks[entry.key] = available - entry.value.quantity;
           }
 
           // 3. Fase WRITE: kurangi stok semua obat sekaligus & buat dokumen order secara atomik
           for (final entry in nextStocks.entries) {
-            transaction.update(ref.doc(entry.key), {'stock': entry.value});
+            if (entry.value != remoteStocks[entry.key]) {
+              transaction.update(ref.doc(entry.key), {'stock': entry.value});
+            }
           }
 
           if (orderToCreate != null) {
@@ -441,13 +500,16 @@ class MedicineService extends ChangeNotifier {
           updatedStocks.addAll(nextStocks);
         });
 
-        // Sinkronkan state lokal hanya setelah transaksi Firestore berhasil commit
+        // Sinkronkan state lokal setelah transaksi Firestore berhasil commit
         final prevStocks = <String, int>{};
         for (final medId in updatedStocks.keys) {
           final m = getMedicineByIdSync(medId);
           if (m != null) prevStocks[medId] = m.stock;
+          if (_overrideVersions[medId] == versionSnapshot[medId]) {
+            _localMedicineOverrides.remove(medId);
+          }
         }
-        _applyLocalStockMap(updatedStocks);
+        _applyLocalStockMap(updatedStocks, recordOverride: false);
         for (final entry in updatedStocks.entries) {
           final med = getMedicineByIdSync(entry.key);
           if (med != null) {
@@ -529,7 +591,7 @@ class MedicineService extends ChangeNotifier {
         }
       });
 
-      _applyLocalStockMap(restoredStocks);
+      _applyLocalStockMap(restoredStocks, recordOverride: false);
       return;
     }
 
@@ -546,20 +608,30 @@ class MedicineService extends ChangeNotifier {
   }
 
   /// Helper untuk memperbarui stok di memori lokal (dipakai setelah transaction sukses).
-  void applyLocalStockUpdates(Map<String, int> stockByMedicineId) {
-    _applyLocalStockMap(stockByMedicineId);
+  void applyLocalStockUpdates(
+    Map<String, int> stockByMedicineId, {
+    bool recordOverride = true,
+  }) {
+    _applyLocalStockMap(stockByMedicineId, recordOverride: recordOverride);
   }
 
-  void _applyLocalStockMap(Map<String, int> stockByMedicineId) {
+  void _applyLocalStockMap(
+    Map<String, int> stockByMedicineId, {
+    bool recordOverride = true,
+  }) {
     bool changed = false;
     for (final entry in stockByMedicineId.entries) {
       final idx = _medicines.indexWhere((m) => m.id == entry.key);
       if (idx != -1) {
         final current = _medicines[idx];
-        _medicines[idx] = Medicine.fromMap({
+        final updated = Medicine.fromMap({
           ...current.toMap(),
           'stock': entry.value < 0 ? 0 : entry.value,
         });
+        _medicines[idx] = updated;
+        if (recordOverride) {
+          _recordLocalMedicineOverride(updated);
+        }
         changed = true;
       }
     }
@@ -570,6 +642,8 @@ class MedicineService extends ChangeNotifier {
 
   Future<void> deleteMedicine(String medicineId) async {
     _medicines.removeWhere((m) => m.id == medicineId);
+    _localMedicineOverrides.remove(medicineId);
+    _deletedMedicineIds.add(medicineId);
     notifyListeners();
 
     final ref = _medicinesRef;
