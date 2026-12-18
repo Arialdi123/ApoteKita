@@ -1731,12 +1731,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(order.id), findsWidgets);
 
-        // 3. OrderDetailScreen pada 360px (status 'Menunggu Konfirmasi')
+        // 3. OrderDetailScreen pada 360px (status 'Menunggu Konfirmasi' + Laporan Masalah)
+        orderService.reportProblem(
+          order.id,
+          category: 'Barang tidak sesuai',
+          description: 'barang salah',
+        );
         await tester.pumpWidget(
           MaterialApp(home: OrderDetailScreen(orderId: order.id)),
         );
         await tester.pumpAndSettle();
         expect(find.text(order.id), findsWidgets);
+        expect(
+          find.text('Laporan Masalah (Barang tidak sesuai)'),
+          findsOneWidget,
+        );
         await tester.runAsync(() => auth.logout());
 
         // 4. AdminDashboardScreen tab Pengguna pada 360px
@@ -2007,5 +2016,19 @@ void main() {
 
     expect(find.text('Daftar di ApoteKita'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // Simulasi form Edit Artikel Edukasi di AdminContentTab pada 360px
+    await tester.runAsync(
+      () => AuthService().login(email: 'admin@apotekkita.com', password: '123456'),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AdminContentTab())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.edit_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Artikel Edukasi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(() => AuthService().logout());
   });
 }
