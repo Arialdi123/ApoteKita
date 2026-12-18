@@ -20,7 +20,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   PickupMethod _selectedPickup = PickupMethod.pickup;
-  PaymentMethod _selectedPayment = PaymentMethod.bankTransfer;
+  PaymentMethod _selectedPayment = PaymentMethod.payNow;
   bool _isSubmitting = false;
   final _addressFormKey = GlobalKey<FormState>();
   final TextEditingController _addressController = TextEditingController();
@@ -592,40 +592,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Column(
                 children: [
                   _buildPaymentOption(
-                    method: PaymentMethod.bankTransfer,
-                    title: 'Transfer Bank BCA',
-                    subtitle: 'BCA (Virtual Account / Transfer Manual)',
-                    icon: AppIcons.account_balance_rounded,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildPaymentOption(
-                    method: PaymentMethod.qris,
-                    title: 'QRIS',
-                    subtitle: 'Scan QRIS semua bank & e-wallet',
-                    icon: AppIcons.qr_code_2_rounded,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildPaymentOption(
-                    method: PaymentMethod.dana,
-                    title: 'DANA',
-                    subtitle: 'Pembayaran instan via akun DANA',
+                    method: PaymentMethod.payNow,
+                    title: 'Bayar Sekarang',
+                    subtitle:
+                        'Pilih Transfer Bank, QRIS, atau E-Wallet via Midtrans',
                     icon: AppIcons.account_balance_wallet_rounded,
                   ),
                   const SizedBox(height: 10),
-                  if (_selectedPickup == PickupMethod.delivery)
-                    _buildPaymentOption(
-                      method: PaymentMethod.cod,
-                      title: 'Bayar di Tempat (COD)',
-                      subtitle: 'Bayar tunai ke kurir saat pesanan tiba',
-                      icon: AppIcons.local_shipping_rounded,
-                    )
-                  else
-                    _buildPaymentOption(
-                      method: PaymentMethod.payAtPharmacy,
-                      title: 'Bayar di Apotek',
-                      subtitle: 'Bayar tunai / QRIS langsung di kasir apotek',
-                      icon: AppIcons.point_of_sale_rounded,
-                    ),
+                  _buildPaymentOption(
+                    method: PaymentMethod.payAtPharmacy,
+                    title: 'Bayar di Apotek',
+                    subtitle: 'Bayar tunai / QRIS langsung di kasir apotek',
+                    icon: AppIcons.point_of_sale_rounded,
+                  ),
                 ],
               ),
             ),

@@ -625,7 +625,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
         final isPendingPayment =
             order.paymentStatus == PaymentStatus.pending &&
-            order.paymentMethod != PaymentMethod.payAtPharmacy;
+            order.paymentMethod != PaymentMethod.payAtPharmacy &&
+            order.paymentMethod != PaymentMethod.cod;
 
         final canConfirmReceived =
             (order.orderStatus == OrderStatus.ready ||
@@ -1054,6 +1055,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget _buildPaymentSimulationBox(Order order) {
     if (order.paymentMethod != PaymentMethod.payAtPharmacy &&
+        order.paymentMethod != PaymentMethod.cod &&
         MidtransConfig.isConfigured) {
       return Container(
         padding: const EdgeInsets.all(16),
@@ -1248,7 +1250,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ],
         ),
       );
-    } else if (order.paymentMethod == PaymentMethod.eWallet ||
+    } else if (order.paymentMethod == PaymentMethod.payNow ||
+        order.paymentMethod == PaymentMethod.eWallet ||
         order.paymentMethod == PaymentMethod.qris ||
         order.paymentMethod == PaymentMethod.dana) {
       return Container(

@@ -338,12 +338,6 @@ class _BerandaTabState extends State<_BerandaTab> {
         route: AppRoutes.medicationReminder,
       ),
       (
-        icon: AppIcons.smart_toy_outlined,
-        label: 'Chatbot AI',
-        color: AppColors.green,
-        route: AppRoutes.chatbot,
-      ),
-      (
         icon: AppIcons.compare_arrows_rounded,
         label: 'Cek Interaksi',
         color: AppColors.warning,
@@ -811,12 +805,6 @@ class _ProfilTab extends StatelessWidget {
               ),
               const Divider(height: 1, color: AppColors.border, indent: 56),
             ],
-            _buildMenuItem(
-              icon: AppIcons.smart_toy_outlined,
-              label: 'Asisten Virtual (Chatbot)',
-              onTap: () => Navigator.of(context).pushNamed(AppRoutes.chatbot),
-            ),
-            const Divider(height: 1, color: AppColors.border, indent: 56),
             _buildMenuItem(
               icon: AppIcons.help_outline_rounded,
               label: 'Pusat Bantuan (FAQ)',

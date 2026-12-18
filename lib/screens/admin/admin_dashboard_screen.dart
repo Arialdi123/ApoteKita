@@ -259,12 +259,11 @@ class _AdminReportTab extends StatelessWidget {
             .length;
         final activeConsultations = consultService.activeThreadCount;
 
-        final transferCount = orders
-            .where((o) => o.paymentMethod == PaymentMethod.bankTransfer)
-            .length;
-        final qrisDanaCount = orders
+        final onlinePayCount = orders
             .where(
               (o) =>
+                  o.paymentMethod == PaymentMethod.payNow ||
+                  o.paymentMethod == PaymentMethod.bankTransfer ||
                   o.paymentMethod == PaymentMethod.eWallet ||
                   o.paymentMethod == PaymentMethod.qris ||
                   o.paymentMethod == PaymentMethod.dana,
@@ -309,9 +308,8 @@ class _AdminReportTab extends StatelessWidget {
                     activeConsultations: activeConsultations,
                     topProducts: top5Products,
                     paymentBreakdown: {
-                      'Transfer Bank (BCA)': transferCount,
-                      'QRIS / DANA / E-Wallet': qrisDanaCount,
-                      'Bayar di Apotek / COD': cashCodCount,
+                      'Bayar Sekarang (Midtrans / Online)': onlinePayCount,
+                      'Bayar di Apotek': cashCodCount,
                     },
                   );
                 },
@@ -669,17 +667,12 @@ class _AdminReportTab extends StatelessWidget {
                       ),
                       const Divider(height: 20, color: AppColors.border),
                       _ReportRow(
-                        label: 'Transfer Bank (BCA)',
-                        value: '$transferCount transaksi',
+                        label: 'Bayar Sekarang (Midtrans / Online)',
+                        value: '$onlinePayCount transaksi',
                       ),
                       const SizedBox(height: 8),
                       _ReportRow(
-                        label: 'QRIS / DANA / E-Wallet',
-                        value: '$qrisDanaCount transaksi',
-                      ),
-                      const SizedBox(height: 8),
-                      _ReportRow(
-                        label: 'Bayar di Apotek / COD',
+                        label: 'Bayar di Apotek',
                         value: '$cashCodCount transaksi',
                       ),
                       const Divider(height: 20, color: AppColors.border),

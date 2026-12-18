@@ -48,17 +48,20 @@ extension PickupMethodExtension on PickupMethod {
 
 /// Metode pembayaran
 enum PaymentMethod {
-  bankTransfer, // Transfer Bank (BCA)
-  qris, // QRIS
-  dana, // DANA
+  payNow, // Bayar Sekarang (Midtrans: VA, QRIS, E-Wallet, dll)
+  bankTransfer, // Transfer Bank (BCA - Legacy)
+  qris, // QRIS (Legacy)
+  dana, // DANA (Legacy)
   eWallet, // E-Wallet (Legacy / GoPay / OVO)
-  cod, // Bayar di Tempat (COD)
+  cod, // Bayar di Tempat (COD - Legacy)
   payAtPharmacy, // Bayar di Apotek (Tunai/Kasir)
 }
 
 extension PaymentMethodExtension on PaymentMethod {
   String get label {
     switch (this) {
+      case PaymentMethod.payNow:
+        return 'Bayar Sekarang';
       case PaymentMethod.bankTransfer:
         return 'Transfer Bank BCA';
       case PaymentMethod.qris:
@@ -76,6 +79,8 @@ extension PaymentMethodExtension on PaymentMethod {
 
   String get subtitle {
     switch (this) {
+      case PaymentMethod.payNow:
+        return 'Pilih Transfer Bank, QRIS, atau E-Wallet via Midtrans';
       case PaymentMethod.bankTransfer:
         return 'BCA (Virtual Account / Transfer Manual)';
       case PaymentMethod.qris:
@@ -93,6 +98,8 @@ extension PaymentMethodExtension on PaymentMethod {
 
   IconData get icon {
     switch (this) {
+      case PaymentMethod.payNow:
+        return AppIcons.account_balance_wallet_rounded;
       case PaymentMethod.bankTransfer:
         return AppIcons.account_balance_rounded;
       case PaymentMethod.qris:

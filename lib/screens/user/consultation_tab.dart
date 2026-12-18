@@ -34,15 +34,9 @@ class UserConsultationTab extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           automaticallyImplyLeading: false,
-          actions: [
-            IconButton(
-              tooltip: 'Asisten Virtual (Chatbot)',
-              icon: const Icon(AppIcons.smart_toy_outlined, color: AppColors.cyan),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.chatbot),
-            ),
-            const CartBadgeIcon(),
-            const SizedBox(width: 8),
+          actions: const [
+            CartBadgeIcon(),
+            SizedBox(width: 8),
           ],
           bottom: const TabBar(
             labelColor: AppColors.green,

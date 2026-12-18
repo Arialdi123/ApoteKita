@@ -27,7 +27,6 @@ class AppRoutes {
   static const String education = '/education';
   static const String articleDetail = '/article-detail';
   static const String medicationReminder = '/medication-reminder';
-  static const String chatbot = '/chatbot';
 
   // ─── Phase 3: Pembelian & Pesanan ────────────────────────────────────────
   static const String cart = '/cart';
