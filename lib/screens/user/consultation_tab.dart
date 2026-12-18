@@ -755,15 +755,33 @@ class _UserPrescriptionSection extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: AppColors.background,
-          floatingActionButton: FloatingActionButton.extended(
-            heroTag: 'fab_user_presc',
-            backgroundColor: AppColors.cyan,
-            foregroundColor: Colors.white,
+          floatingActionButton: Tactile3DButton(
+            width: null,
+            height: 50,
+            borderRadius: 16,
+            lipDepth: 4.0,
             onPressed: () => _showSubmitPrescriptionSheet(context),
-            icon: const Icon(AppIcons.assignment_add),
-            label: const Text(
-              'Unggah Resep',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    AppIcons.assignment_add,
+                    size: 20,
+                    color: AppColors.textPrimary,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Unggah Resep',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           body: list.isEmpty
